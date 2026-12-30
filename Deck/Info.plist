@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Deck Studio</string>
+<key>CFBundleIdentifier</key><string>local.deck.studio</string>
+<key>CFBundleExecutable</key><string>DeckStudio</string>
+<key>CFBundleVersion</key><string>24</string>
+<key>CFBundleShortVersionString</key><string>1.2.1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key>
+<array>
+  <dict>
+    <key>CFBundleTypeName</key><string>Deck Presentation</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>CFBundleTypeExtensions</key>
+    <array><string>deck</string></array>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key>
+    <array><string>local.deck.studio.deck</string></array>
+  </dict>
+</array>
+<key>UTExportedTypeDeclarations</key>
+<array>
+  <dict>
+    <key>UTTypeIdentifier</key><string>local.deck.studio.deck</string>
+    <key>UTTypeDescription</key><string>Deck Studio Presentation</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.json</string>
+      <string>public.data</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array><string>deck</string></array>
+    </dict>
+  </dict>
+</array>
+</dict></plist>

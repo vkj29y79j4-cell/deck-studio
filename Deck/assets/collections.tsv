@@ -1,0 +1,262 @@
+lucide	Lucide	0	0	2199	ISC
+eva	Eva Icons	0	2199	2689	MIT
+tabler	Tabler Icons	0	2689	9680	MIT
+ph	Phosphor	0	9680	18752	MIT
+heroicons	HeroIcons	0	18752	20040	MIT
+mdi	Material Design Icons	0	20040	27487	Apache-2.0
+material-symbols	Material Symbols	0	27487	43315	Apache-2.0
+solar	Solar	0	43315	53467	CC-BY-4.0
+carbon	Carbon	0	53467	56111	Apache-2.0
+bi	Bootstrap Icons	0	56111	58189	MIT
+fluent	Fluent UI System Icons	0	58189	78500	MIT
+ri	Remix Icon	0	78500	81688	Apache-2.0
+iconoir	Iconoir	0	81688	83359	MIT
+feather	Feather Icons	0	83359	83645	MIT
+twemoji	Twitter Emoji	1	83645	87633	CC-BY-4.0
+at-icons	@icons	0	87633	88338	MIT
+akar-icons	Akar Icons	0	88338	88792	MIT
+andrsrxn	andrsrxn/icons	0	88792	92109	MIT
+ant-design	Ant Design Icons	0	92109	92957	MIT
+basil	Basil	0	92957	93450	CC-BY-4.0
+biskit	Biskit	0	93450	94811	MIT
+bitcoin-icons	Bitcoin Icons	0	94811	95141	MIT
+boxicons	Boxicons	0	95141	98909	MIT
+bxl	Boxicons Brands	0	98909	99204	MIT
+bx	BoxIcons v2	0	99204	100018	MIT
+bxs	BoxIcons v2 Solid	0	100018	100683	MIT
+bytesize	Bytesize Icons	0	100683	100784	MIT
+catppuccin	Catppuccin Icons	1	100784	101440	MIT
+charm	Charm Icons	0	101440	101701	MIT
+circle-flags	Circle Flags	1	101701	102146	MIT
+clarity	Clarity	0	102146	103249	MIT
+codex	CodeX Icons	0	103249	103470	MIT
+codicon	Codicons	0	103470	104131	CC-BY-4.0
+coolicons	coolicons	0	104131	132901	MIT
+ci	coolicons v4	0	132901	133343	CC-BY-4.0
+cib	CoreUI Brands	0	133343	134173	CC0-1.0
+cif	CoreUI Flags	1	134173	134372	CC0-1.0
+cil	CoreUI Free	0	134372	134926	CC-BY-4.0
+covid	Covid Icons	0	134926	135068	CC-BY-4.0
+cryptocurrency-color	Cryptocurrency Color Icons	1	135068	135551	CC0-1.0
+cryptocurrency	Cryptocurrency Icons	0	135551	136034	CC0-1.0
+gg	css.gg	0	136034	136738	MIT
+cuida	Cuida Icons	0	136738	136920	Apache-2.0
+cbi	Custom Brand Icons	0	136920	138806	MIT
+streamline-cyber-color	Cyber color icons	1	138806	139306	CC-BY-4.0
+streamline-cyber	Cyber free icons	0	139306	139806	CC-BY-4.0
+devicon	Devicon	1	139806	141050	MIT
+devicon-plain	Devicon Plain	0	141050	141941	MIT
+dinkie-icons	Dinkie Icons	0	141941	143139	MIT
+duo-icons	Duoicons	0	143139	143230	MIT
+ep	Element Plus	0	143230	143523	MIT
+emojione	Emoji One (Colored)	1	143523	145357	CC-BY-4.0
+emojione-monotone	Emoji One (Monotone)	0	145357	146760	CC-BY-4.0
+energy-icons	Energy Icons	0	146760	155012	MIT
+eos-icons	EOS Icons	0	155012	155255	MIT
+esoteric	Esoteric Icons	0	155255	155319	CC-BY-4.0
+evicons	EVicons	0	155319	155411	MIT
+ei	Evil Icons	0	155411	155481	MIT
+famicons	Famicons	0	155481	156823	MIT
+fe	Feather Icon	0	156823	157078	MIT
+file-icons	File Icons	0	157078	158008	ISC
+fxemoji	Firefox OS Emoji	1	158008	159042	Apache-2.0
+flag	Flag Icons	1	159042	159598	MIT
+flagpack	Flagpack	1	159598	159852	MIT
+flat-color-icons	Flat Color Icons	1	159852	160181	MIT
+flat-ui	Flat UI Icons	1	160181	160281	MIT
+streamline-flex-color	Flex color icons	1	160281	161281	CC-BY-4.0
+streamline-flex	Flex free icons	0	161281	162781	CC-BY-4.0
+flowbite	Flowbite Icons	0	162781	163532	MIT
+fluent-emoji	Fluent Emoji	1	163532	166652	MIT
+fluent-emoji-flat	Fluent Emoji Flat	1	166652	169791	MIT
+fluent-emoji-high-contrast	Fluent Emoji High Contrast	0	169791	171385	MIT
+fluent-mdl2	Fluent UI MDL2	0	171385	173120	MIT
+fluent-color	Fluent UI System Color Icons	1	173120	174010	MIT
+fa-brands	Font Awesome 5 Brands	0	174010	174467	CC-BY-4.0
+fa-regular	Font Awesome 5 Regular	0	174467	174618	CC-BY-4.0
+fa-solid	Font Awesome 5 Solid	0	174618	175619	CC-BY-4.0
+fa6-brands	Font Awesome 6 Brands	0	175619	176114	CC-BY-4.0
+fa6-regular	Font Awesome 6 Regular	0	176114	176277	CC-BY-4.0
+fa6-solid	Font Awesome 6 Solid	0	176277	177679	CC-BY-4.0
+fa7-brands	Font Awesome Brands	0	177679	178287	CC-BY-4.0
+fa7-regular	Font Awesome Regular	0	178287	178559	CC-BY-4.0
+fa7-solid	Font Awesome Solid	0	178559	180559	CC-BY-4.0
+gis	Font-GIS	0	180559	180926	CC-BY-4.0
+fad	FontAudio	0	180926	181081	CC-BY-4.0
+fontisto	Fontisto	0	181081	181696	MIT
+formkit	FormKit Icons	0	181696	181840	MIT
+foundation	Foundation	0	181840	182123	MIT
+f7	Framework7 Icons	0	182123	183376	MIT
+streamline-freehand-color	Freehand color icons	1	183376	184376	CC-BY-4.0
+streamline-freehand	Freehand free icons	0	184376	185376	CC-BY-4.0
+game-icons	Game Icons	0	185376	189509	CC-BY-3.0
+garden	Garden SVG Icons	0	189509	191000	Apache-2.0
+geo	GeoGlyphs	0	191000	191030	MIT
+ginetex	Ginetex Care Symbols	0	191030	191080	MIT
+pajamas	Gitlab SVGs	0	191080	191490	MIT
+glyphs	Glyphs	0	191490	194942	MIT
+glyphs-poly	Glyphs Poly	1	194942	195805	MIT
+gcp	Google Cloud Icons	1	195805	196026	Apache-2.0
+ic	Google Material Icons	0	196026	206981	Apache-2.0
+gravity-ui	Gravity UI Icons	0	206981	207797	MIT
+griddy-icons	Griddy Icons	0	207797	209807	MIT
+grommet-icons	Grommet Icons	0	209807	210443	Apache-2.0
+guidance	Guidance	0	210443	210803	CC-BY-4.0
+healthicons	Health Icons	0	210803	212929	MIT
+heroicons-outline	HeroIcons v1 Outline	0	212929	213159	MIT
+heroicons-solid	HeroIcons v1 Solid	0	213159	213389	MIT
+hugeicons	Huge Icons	0	213389	219503	MIT
+humbleicons	Humbleicons	0	219503	219789	MIT
+il	Icalicons	0	219789	219873	MIT
+iconamoon	IconaMoon	0	219873	221654	CC-BY-4.0
+iconaut	Iconaut	0	221654	229126	MIT
+iconito	Iconito Food	1	229126	229246	MIT
+iconmind	IconMind	0	229246	260968	MIT
+iconoven	IconOven	0	260968	279204	MIT
+icon-park	IconPark	1	279204	281862	Apache-2.0
+icon-park-outline	IconPark Outline	0	281862	284520	Apache-2.0
+icon-park-solid	IconPark Solid	0	284520	286467	Apache-2.0
+icon-park-twotone	IconPark TwoTone	0	286467	288411	Apache-2.0
+icons8	Icons8 Windows 10 Icons	0	288411	288645	MIT
+wpf	Icons8 Windows 8 Icons	0	288645	288845	MIT
+iwwa	Innowatio Font	0	288845	288950	Apache-2.0
+ion	IonIcons	0	288950	290307	MIT
+jam	Jam Icons	0	290307	291247	MIT
+streamline-kameleon-color	Kameleon color icons	1	291247	291847	CC-BY-4.0
+keyline-icons	Keyline Icons	0	291847	313463	MIT
+kineticons	Kineticons	0	313463	322013	MIT
+kubai-line	Kubai Line	0	322013	323463	MIT
+kubai-duotone	Kubai Two-tone	0	323463	324277	MIT
+k8s	Kubernetes Icons	1	324277	324318	Apache-2.0
+lets-icons	Lets Icons	0	324318	325846	CC-BY-4.0
+la	Line Awesome	0	325846	327390	Apache-2.0
+lineicons	Lineicons	0	327390	327996	MIT
+streamline-logos	Logos free icons	0	327996	329358	CC-BY-4.0
+lsicon	Lsicon	0	329358	330074	MIT
+lucide-extended	Lucide Extended	0	330074	333193	ISC
+lucide-lab	Lucide Lab	0	333193	333566	ISC
+mage	Mage Icons	0	333566	334608	Apache-2.0
+majesticons	Majesticons	0	334608	335368	MIT
+maki	Maki	0	335368	335583	CC0-1.0
+marketeq	Marketeq	1	335583	336173	MIT
+mdi-light	Material Design Light	0	336173	336457	Apache-2.0
+material-icon-theme	Material Icon Theme	1	336457	337368	MIT
+line-md	Material Line Icons	0	337368	337370	MIT
+material-symbols-light	Material Symbols Light	0	337370	353263	Apache-2.0
+matita	Matita	0	353263	353703	MIT
+medical-icon	Medical Icons	0	353703	353847	MIT
+streamline-memes	Memes	0	353847	353931	CC-BY-4.0
+memory	Memory Icons	0	353931	354582	Apache-2.0
+meteocons	Meteocons	1	354582	354630	MIT
+meteor-icons	Meteor Icons	0	354630	355140	MIT
+mingcute	MingCute Icon	0	355140	359666	Apache-2.0
+mono-icons	Mono Icons	0	359666	359846	MIT
+mi	Mono Icons	0	359846	360026	MIT
+mynaui	Myna UI Icons	0	360026	362648	MIT
+nimbus	Nimbus	0	362648	362788	MIT
+nodo	Nodo Icons	0	362788	367788	MIT
+nonicons	Nonicons	0	367788	367857	MIT
+noto	Noto Emoji	1	367857	371586	Apache-2.0
+noto-v1	Noto Emoji (v1)	1	371586	373748	Apache-2.0
+noviair	NoviAir	0	373748	375749	CC-BY-4.0
+noviair-light	NoviAir Light	0	375749	377750	CC-BY-4.0
+nrk	NRK Core Icons	0	377750	378387	CC-BY-4.0
+octicon	Octicons	0	378387	379171	MIT
+ooui	OOUI	0	379171	379592	MIT
+oi	Open Iconic	0	379592	379815	MIT
+oui	OpenSearch UI	0	379815	380252	Apache-2.0
+doodle-icons	Oreo Doodle Icons	0	380252	380456	MIT
+osmic	OSM Icons	0	380456	380625	CC0-1.0
+pepicons	Pepicons	0	380625	381053	CC-BY-4.0
+pepicons-pencil	Pepicons Pencil	0	381053	382328	CC-BY-4.0
+pepicons-pop	Pepicons Pop!	0	382328	383603	CC-BY-4.0
+pepicons-print	Pepicons Print	0	383603	384878	CC-BY-4.0
+pikaicons	Pikaicons	0	384878	385875	MIT
+pinhead	Pinhead Map Icons	0	385875	388832	CC0-1.0
+streamline-pixel	Pixel free icons	0	388832	389494	CC-BY-4.0
+pixel	Pixel Icon	0	389494	390072	CC-BY-4.0
+pixelarticons	Pixelarticons	0	390072	391108	MIT
+streamline-plump-color	Plump color icons	1	391108	392108	CC-BY-4.0
+streamline-plump	Plump free icons	0	392108	393607	CC-BY-4.0
+prime	Prime Icons	0	393607	393920	MIT
+proicons	ProIcons	0	393920	394464	MIT
+pullo	Pullo Icons	0	394464	395508	MIT
+qlementine-icons	Qlementine Icons	0	395508	396429	MIT
+quill	Quill Icons	0	396429	396569	MIT
+radix-icons	Radix Icons	0	396569	396901	MIT
+raphael	Raphael	0	396901	397167	MIT
+reicon	Reicon	0	397167	403739	MIT
+rivet-icons	Rivet Icons	0	403739	403949	BSD-3-Clause
+roentgen	Röntgen	0	403949	404523	CC-BY-4.0
+si	Sargam Icons	0	404523	405822	MIT
+selfhst	selfh.st/icons	1	405822	413514	CC-BY-4.0
+streamline-sharp-color	Sharp color icons	1	413514	414514	CC-BY-4.0
+streamline-sharp	Sharp free icons	0	414514	416014	CC-BY-4.0
+sidekickicons	SidekickIcons	0	416014	416686	MIT
+ix	Siemens Industrial Experience Icons	0	416686	418176	MIT
+simple-icons	Simple Icons	0	418176	421654	CC0-1.0
+simple-line-icons	Simple line icons	0	421654	421843	MIT
+skill-icons	Skill Icons	1	421843	422243	MIT
+stash	Stash Icons	0	422243	423225	MIT
+streamline-stickies-color	Stickies color icons	1	423225	423425	CC-BY-4.0
+streamline	Streamline	0	423425	426425	CC-BY-4.0
+streamline-block	Streamline Block	0	426425	426725	CC-BY-4.0
+streamline-color	Streamline color	1	426725	428725	CC-BY-4.0
+streamline-emojis	Streamline Emojis	1	428725	429512	CC-BY-4.0
+struq	Struq Icons	0	429512	429719	MIT
+subway	Subway Icon Set	0	429719	430025	CC-BY-4.0
+logos	SVG Logos	1	430025	432118	CC0-1.0
+system-uicons	System UIcons	0	432118	432548	Unlicense
+tabler-flags	Tabler Flags	1	432548	432845	MIT
+tdesign	TDesign Icons	0	432845	435203	MIT
+teenyicons	Teenyicons	0	435203	436403	MIT
+temaki	Temaki	0	436403	436960	CC0-1.0
+thesvg	theSVG	0	436960	440811	MIT
+thesvg-color	theSVG Color	1	440811	446221	MIT
+topcoat	TopCoat Icons	0	446221	446310	Apache-2.0
+uiw	uiw icons	0	446310	446524	MIT
+uix	UIX Icons Regular	0	446524	469846	MIT
+uix-sharp	UIX Icons Sharp	0	469846	493168	MIT
+uix-solid	UIX Icons Solid	0	493168	516490	MIT
+streamline-ultimate-color	Ultimate color icons	1	516490	517488	CC-BY-4.0
+streamline-ultimate	Ultimate free icons	0	517488	519487	CC-BY-4.0
+uil	Unicons	0	519487	520702	Apache-2.0
+uim	Unicons Monochrome	0	520702	521000	Apache-2.0
+uis	Unicons Solid	0	521000	521190	Apache-2.0
+uit	Unicons Thin Line	0	521190	521406	Apache-2.0
+unjs	UnJS Logos	1	521406	521469	Apache-2.0
+vaadin	Vaadin Icons	0	521469	522105	Apache-2.0
+vadivam	Vadivam	0	522105	524175	MIT
+vscode-icons	VSCode Icons	1	524175	525969	MIT
+token	Web3 Icons	0	525969	527767	MIT
+token-branded	Web3 Icons Branded	1	527767	531870	MIT
+weui	WeUI Icon	0	531870	532032	MIT
+withicons	with icons	0	532032	540432	MIT
+withicons-anime	with icons Anime	1	540432	541632	MIT
+withicons-bauhaus	with icons Bauhaus	1	541632	542832	MIT
+withicons-bento	with icons Bento	1	542832	544032	MIT
+withicons-brutal	with icons Brutal	1	544032	545232	MIT
+withicons-christmas	with icons Christmas	1	545232	546432	MIT
+withicons-chrome	with icons Chrome	1	546432	547632	MIT
+withicons-clay	with icons Clay	1	547632	548832	MIT
+withicons-coquette	with icons Coquette	1	548832	550032	MIT
+withicons-lunar	with icons Cunar	1	550032	551232	MIT
+withicons-dock	with icons Dock	1	551232	552432	MIT
+withicons-glass	with icons Glass	1	552432	553632	MIT
+withicons-gothic	with icons Gothic	1	553632	554832	MIT
+withicons-halloween	with icons Halloween	1	554832	556032	MIT
+withicons-kawaii	with icons Kawaii	1	556032	557232	MIT
+withicons-liquid	with icons Liquid	1	557232	558432	MIT
+withicons-luxe	with icons Luxe	1	558432	559632	MIT
+withicons-pastel	with icons Pastel	1	559632	560832	MIT
+withicons-plush	with icons Plush	1	560832	562032	MIT
+withicons-rangoli	with icons Rangoli	1	562032	563232	MIT
+withicons-retro	with icons Retro	1	563232	564432	MIT
+withicons-skeuo	with icons Skeuo	1	564432	565632	MIT
+withicons-soft3d	with icons Soft 3D	1	565632	566832	MIT
+withicons-sticker	with icons Sticker	1	566832	568032	MIT
+withicons-suite	with icons Suite	1	568032	569232	MIT
+withicons-utsav	with icons Utsav	1	569232	570432	MIT
+withicons-valentine	with icons Valentine	1	570432	571632	MIT
+xero-emoji	Xero Emoji	1	571632	575590	CC-BY-4.0
+zondicons	Zondicons	0	575590	575887	MIT

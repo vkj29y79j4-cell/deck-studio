@@ -1,0 +1,23 @@
+.DS_Store
+/Deck/target/
+/*.app/
+/Backups/
+/dist/
+/AUDIT.md
+/Examples/
+/Docs/*
+!/Docs/Previews/
+/Docs/Previews/*
+!/Docs/Previews/1.2.1/
+!/Docs/Previews/1.2.0/
+!/Docs/Previews/1.1.0/
+/Docs/Previews/1.1.0/*
+!/Docs/Previews/1.1.0/Motion.mp4
+/Deck/assets/icons.pack
+/Deck/assets/.icons.*
+.env
+.env.*
+*.p12
+*.mobileprovision
+*.deck
+!/Studio Demo.deck
