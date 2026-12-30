@@ -245,6 +245,15 @@ impl Editor {
             Sample,
             "showcase пример демо презентация",
         )];
+        if !p.shapes {
+            a.push(Action(
+                "sparkles",
+                "Agentic Core · MCP",
+                "",
+                AgentSettings,
+                "agents codex connect local mcp агент подключить",
+            ));
+        }
         if !self.ui.home && !self.ui.settings {
             if !p.shapes {
                 a.extend_from_slice(BLOCKS);

@@ -1,10 +1,16 @@
-# Deck Studio
+# Deck Studio · 1.3.0 Agentic Core
 
 A native presentation editor for **macOS on Apple silicon**, built with Rust and GPUI. Arrange objects on a free canvas, turn a selection into an auto-layout frame, and present directly from the editor.
 
-**[Download Deck Studio 1.2.1](https://github.com/vkj29y79j4-cell/deck-studio/releases/download/v1.2.1/Deck-Studio-1.2.1-macOS-arm64.zip)** · [Release notes](https://github.com/vkj29y79j4-cell/deck-studio/releases/tag/v1.2.1) · [Руководство на русском](Deck/README.md)
+**[Download Deck Studio 1.3.0](https://github.com/vkj29y79j4-cell/deck-studio/releases/download/v1.3.0/Deck-Studio-1.3.0-macOS-arm64.zip)** · [Release notes](https://github.com/vkj29y79j4-cell/deck-studio/releases/tag/v1.3.0) · [Руководство на русском](Deck/README.md)
 
 ![Deck Studio showing a monthly comparison with a table and two chart series](Docs/Previews/1.2.1/demo-data121.png)
+
+## Agentic Core
+
+Connect an MCP client to the current deck from **Settings → Agentic Core**. Inspect layers, create slides, edit charts and tables, review PNG previews and export copies. Sharing starts off. Stop it at any time from the MCP button in the editor.
+
+[Connect Codex or another MCP client](Deck/MCP.md) · [Example slide generated through MCP](Docs/Previews/1.3.0/agent-slide.png)
 
 ## Try it in three slides
 
@@ -14,7 +20,7 @@ Unzip the release, move **Deck Studio.app** to Applications and open **Studio De
 - **Slide 8** — double-click a photo to move it inside its mask. Compare Fill, Fit, Crop and Tile.
 - **Slide 9** — double-click the chart to edit values. Start the presentation and advance to slide 10.
 
-[Watch the motion demo](Docs/Previews/1.1.0/Motion.mp4) · [Download the sample deck](https://github.com/vkj29y79j4-cell/deck-studio/releases/download/v1.2.1/Studio-Demo.deck)
+[Watch the motion demo](Docs/Previews/1.1.0/Motion.mp4) · [Download the sample deck](https://github.com/vkj29y79j4-cell/deck-studio/releases/download/v1.3.0/Studio-Demo.deck)
 
 ## Edit and present
 
@@ -38,7 +44,7 @@ Choose **Export**, then **All visible** or **Selection**. Use **Check slides** t
 | PowerPoint · Visual | A 2560 × 1440 image per slide |
 | PowerPoint · Editable | Editable text, tables and basic shapes. Charts and complex artwork become images |
 
-Exports are static. Keep the original `.deck` for layouts, transitions and GIF playback. Version 1.2.1 reads older decks. Saving a deck with images uses a shared image library that requires 1.2.1 or later.
+Exports are static. Keep the original `.deck` for layouts, transitions and GIF playback. Version 1.3.0 reads older decks. Saving a deck with images uses a shared image library that requires 1.2.1 or later.
 
 ## Build from source
 

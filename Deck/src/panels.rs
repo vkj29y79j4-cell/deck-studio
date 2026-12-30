@@ -1213,11 +1213,12 @@ mod spectrum_tests {
     }
 }
 
-const GROUPS: [(&str, &str); 4] = [
+const GROUPS: [(&str, &str); 5] = [
     ("grid", "All settings"),
     ("palette", "Appearance"),
     ("pointer", "Editing"),
     ("play", "Presentation"),
+    ("sparkles", crate::RELEASE),
 ];
 const OPTIONS: [(usize, &str, &str); 6] = [
     (
@@ -1363,6 +1364,11 @@ impl Editor {
                         .font_weight(FontWeight::MEDIUM)
                         .child("Deck Studio"),
                 )
+                .child(sub(format!(
+                    "{}  ·  {}",
+                    env!("CARGO_PKG_VERSION"),
+                    crate::RELEASE
+                )))
                 .child(drag_region())
                 .child(tool(cx, "command", Commands(false)))
                 .child(tool(cx, "settings", Settings));
@@ -1380,6 +1386,9 @@ impl Editor {
             .filter(|d| d.dirty && d.draft_failed)
             .count();
         bar.child(tool(cx, "home", Home))
+            .when(self.ui.agent.is_some(), |d| {
+                d.child(button(cx, "sparkles", "MCP", AgentSettings, true).text_color(rgb(ACCENT)))
+            })
             .when(suspended_errors > 0, |d| {
                 d.child(
                     plate(false)
@@ -1774,6 +1783,75 @@ impl Editor {
                 block = block.child(group_title(title))
             }
             body = body.child(block.child(card));
+        }
+        let query = self.ui.search.trim().to_lowercase();
+        if (query.is_empty() && matches!(self.ui.category, 0 | 4))
+            || (!query.is_empty()
+                && query.split_whitespace().all(|word| {
+                    "agentic core mcp codex json local server агенты агент".contains(word)
+                }))
+        {
+            found = true;
+            let live = self.ui.agent.as_ref();
+            let mut session = row().gap(px(12.)).child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(4.))
+                    .child(
+                        row()
+                            .gap(px(7.))
+                            .child(div().size(px(7.)).rounded_full().bg(rgb(if live.is_some() {
+                                ACCENT
+                            } else {
+                                MUTED
+                            })))
+                            .child(div().font_weight(FontWeight::MEDIUM).child(
+                                if live.is_some() {
+                                    "Sharing via MCP"
+                                } else {
+                                    "Local MCP server"
+                                },
+                            )),
+                    )
+                    .child(
+                        sub(if self.ui.home {
+                            "Open a presentation to enable sharing.".to_string()
+                        } else {
+                            self.doc_title()
+                        })
+                        .truncate(),
+                    ),
+            );
+            if let Some(active) = live {
+                session = session
+                    .child(sub(format!("{} calls", active.calls)))
+                    .child(button(cx, "x", "Stop sharing", AgentShare, false));
+            } else if !self.ui.home {
+                session = session.child(primary(cx, "sparkles", "Share this deck", AgentShare));
+            }
+            let card=col().px(px(GUTTER)).rounded(px(12.)).border_1().border_color(ink(0.06)).bg(rgb(SURFACE))
+              .child(col().gap(px(12.)).py(px(14.)).child(session)
+                .child(sub("Local clients on this Mac can read, edit and export the entire deck, including hidden slides. Access ends when you go Home or switch decks.")))
+              .child(row().border_t_1().border_color(ink(0.065)).py(px(12.)).gap(px(8.))
+                .child(col().flex_1().gap(px(4.)).child("Client configuration").child(sub("Copy once, then restart your client.")))
+                .child(button(cx,"copy","Codex",AgentCopy(true),false))
+                .child(button(cx,"copy","JSON",AgentCopy(false),false)))
+              .when(!self.ui.agent_message.is_empty(),|d|d.child(sub(self.ui.agent_message.clone()).pb(px(12.)).text_color(rgb(ACCENT))));
+            body = body.child(
+                col()
+                    .gap(px(6.))
+                    .when(self.ui.category != 4 || !query.is_empty(), |d| {
+                        d.child(group_title(crate::RELEASE))
+                    })
+                    .child(card),
+            );
+            if self.ui.category == 4 {
+                body=body.child(col().gap(px(8.)).child(group_title("Try a prompt"))
+              .child(col().rounded(px(12.)).border_1().border_color(ink(0.06)).bg(rgb(SURFACE)).p(px(GUTTER)).gap(px(8.))
+              .child("Review this deck for overflowing text and unreadable images. Show me the affected slides before making changes.")
+              .child(sub("Agent edits support ⌘Z. Exports go to Documents/Deck Studio Exports."))));
+            }
         }
         if !found {
             body = body.child(

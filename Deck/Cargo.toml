@@ -1,12 +1,13 @@
 [package]
 name="deck"
-version="1.2.1"
+version="1.3.0"
 edition="2024"
 
 [workspace]
 exclude=["vendor/gpui"]
 
 [dependencies]
+async-channel="2.5"
 flate2="1"
 unicode-segmentation="=1.12.0"
 gpui={path="vendor/gpui",version="=0.2.2",default-features=false,features=["font-kit","runtime_shaders"]}

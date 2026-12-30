@@ -22,7 +22,10 @@ mod studio;
 mod typekit;
 mod wrap;
 use studio::*;
+mod mcp;
 mod model;
+// A version bump requires a matching public release name.
+const RELEASE: &str = include_str!(concat!("../releases/", env!("CARGO_PKG_VERSION"), ".txt"));
 mod theme;
 mod view;
 use gpui::{prelude::*, *};
@@ -32,6 +35,9 @@ use theme::*;
 type Cx<'a> = Context<'a, Editor>;
 #[derive(Clone, Copy, Debug)]
 enum Cmd {
+    AgentSettings,
+    AgentShare,
+    AgentCopy(bool),
     Framing(framing::Action),
     More,
     LocalPhoto,
@@ -719,7 +725,40 @@ impl Editor {
                 cx.quit();
                 return;
             }
+            AgentSettings => {
+                self.ui.settings = true;
+                self.ui.search.clear();
+                self.ui.category = 4;
+                self.ui.searching = false;
+                return;
+            }
+            AgentShare => {
+                self.ui.agent_message.clear();
+                if self.ui.agent.take().is_none() && !self.ui.home {
+                    match mcp::start(w, cx) {
+                        Ok(s) => self.ui.agent = Some(s),
+                        Err(e) => self.ui.agent_message = e.to_string(),
+                    }
+                }
+                return;
+            }
+            AgentCopy(codex) => {
+                self.ui.agent_message = match mcp::config(codex) {
+                    Ok(config) => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(config));
+                        if codex {
+                            "Codex configuration copied".into()
+                        } else {
+                            "JSON configuration copied".into()
+                        }
+                    }
+                    Err(e) => e.to_string(),
+                };
+                return;
+            }
             Home => {
+                self.ui.agent = None;
+                self.ui.agent_message.clear();
                 self.ui.home = true;
                 self.ui.settings = false
             }
@@ -2496,6 +2535,13 @@ fn refuses_implicit_overwrite() {
     assert_eq!(new, dir.path().join("new.deck"));
 }
 fn main() {
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
+        if let Err(e) = mcp::serve() {
+            eprintln!("MCP: {e}");
+            std::process::exit(1)
+        }
+        return;
+    }
     for arg in std::env::args_os().skip(1) {
         queue_open_path(PathBuf::from(arg));
     }

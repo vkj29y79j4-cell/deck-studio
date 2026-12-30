@@ -76,7 +76,8 @@ pub fn build() -> Deck {
     end.nodes[2].text =
         "⌘F    /    Find in deck        ·        Export    /    Selection    →    Check slides"
             .into();
-    deck.slides[0].nodes[3].text = env!("CARGO_PKG_VERSION").into();
+    deck.slides[0].nodes[3].rect[0] = 965.;
+    deck.slides[0].nodes[3].text = format!("{}  /  {}", env!("CARGO_PKG_VERSION"), crate::RELEASE);
     deck.slides[1].transition = 2;
     let cards = &mut deck.slides[1];
     cards.inset = [66., 0., 66., 0.];
@@ -249,7 +250,7 @@ pub fn build() -> Deck {
     slides.extend([data, graph]);
     let mut code = page(
         "A loop in Rust",
-        "Editable code    /    Step through highlighted lines beside a looping GIF",
+        "Agentic Core    /    Connect via Settings → Agentic Core, then ask for a slide review",
         LILAC,
     );
     let mut n = Node::new(Code, [32., 166., 694., 352.], INK);

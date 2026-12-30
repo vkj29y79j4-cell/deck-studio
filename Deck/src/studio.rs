@@ -263,6 +263,8 @@ impl Prefs {
     }
 }
 pub struct Studio {
+    pub agent: Option<crate::mcp::Session>,
+    pub agent_message: String,
     pub camera: Option<motion::Camera>,
     pub tab: motion::TabSlide,
     pub drop_count: usize,
@@ -348,6 +350,8 @@ pub struct Studio {
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            agent: None,
+            agent_message: String::new(),
             camera: None,
             tab: Default::default(),
             photos: None,
@@ -576,6 +580,8 @@ impl Editor {
         self.ui.finder = None;
         self.ui.columns = false;
         self.ui.palette = None;
+        self.ui.agent = None;
+        self.ui.agent_message.clear();
         self.ui.recovery.reset();
         self.s = State {
             doc,
