@@ -1218,7 +1218,7 @@ const GROUPS: [(&str, &str); 5] = [
     ("palette", "Appearance"),
     ("pointer", "Editing"),
     ("play", "Presentation"),
-    ("sparkles", crate::RELEASE),
+    ("sparkles", "Agentic Core"),
 ];
 const OPTIONS: [(usize, &str, &str); 6] = [
     (
@@ -1807,8 +1807,10 @@ impl Editor {
                                 MUTED
                             })))
                             .child(div().font_weight(FontWeight::MEDIUM).child(
-                                if live.is_some() {
-                                    "Sharing via MCP"
+                                if live.is_some_and(|s| s.read_only) {
+                                    "Sharing · Read only"
+                                } else if live.is_some() {
+                                    "Sharing · Edit and export"
                                 } else {
                                     "Local MCP server"
                                 },
@@ -1826,13 +1828,20 @@ impl Editor {
             if let Some(active) = live {
                 session = session
                     .child(sub(format!("{} calls", active.calls)))
-                    .child(button(cx, "x", "Stop sharing", AgentShare, false));
+                    .child(button(cx, "x", "Stop sharing", AgentStop, false));
             } else if !self.ui.home {
-                session = session.child(primary(cx, "sparkles", "Share this deck", AgentShare));
+                session = session
+                    .child(button(cx, "eye", "Read only", AgentShare(true), false))
+                    .child(primary(
+                        cx,
+                        "sparkles",
+                        "Share this deck",
+                        AgentShare(false),
+                    ));
             }
             let card=col().px(px(GUTTER)).rounded(px(12.)).border_1().border_color(ink(0.06)).bg(rgb(SURFACE))
               .child(col().gap(px(12.)).py(px(14.)).child(session)
-                .child(sub("Local clients on this Mac can read, edit and export the entire deck, including hidden slides. Access ends when you go Home or switch decks.")))
+                .child(sub("Local clients can read and preview hidden slides in both modes. Share this deck also allows edits and exports. Going Home or switching decks ends access.")))
               .child(row().border_t_1().border_color(ink(0.065)).py(px(12.)).gap(px(8.))
                 .child(col().flex_1().gap(px(4.)).child("Client configuration").child(sub("Copy once, then restart your client.")))
                 .child(button(cx,"copy","Codex",AgentCopy(true),false))
@@ -1842,7 +1851,7 @@ impl Editor {
                 col()
                     .gap(px(6.))
                     .when(self.ui.category != 4 || !query.is_empty(), |d| {
-                        d.child(group_title(crate::RELEASE))
+                        d.child(group_title("Agentic Core"))
                     })
                     .child(card),
             );
@@ -2446,7 +2455,7 @@ impl Editor {
             )
             .child(card)
     }
-    fn slide_grid_view(&mut self, cx: &Cx, width: f32) -> Div {
+    fn slide_grid_view(&mut self, cx: &Cx, width: f32, delete_preview: bool) -> Div {
         use Cmd::*;
         self.ui.slide_bounds.borrow_mut().clear();
         let active = self.active_slides();
@@ -2533,6 +2542,7 @@ impl Editor {
                 let s = &self.s.doc.slides[i];
                 let is_current = i == self.s.i;
                 let is_sel = active.contains(&i);
+                let will_delete = delete_preview && is_sel;
                 let bounds_ref = self.ui.slide_bounds.clone();
                 let drop_before = self.ui.slide_drop == Some(i);
                 let drop_after = i + 1 == count && self.ui.slide_drop == Some(count);
@@ -2578,7 +2588,9 @@ impl Editor {
                             .p(px(2.))
                             .border_2()
                             .rounded(px(10.))
-                            .border_color(if is_current {
+                            .border_color(if will_delete {
+                                rgb(0xff9991).into()
+                            } else if is_current {
                                 rgb(ACCENT).into()
                             } else if is_sel {
                                 rgba(0x68a6ffaa).into()
@@ -2602,9 +2614,18 @@ impl Editor {
                                 div()
                                     .text_size(px(11.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(if is_sel { ACCENT } else { MUTED }))
+                                    .text_color(rgb(if will_delete {
+                                        0xff9991
+                                    } else if is_sel {
+                                        ACCENT
+                                    } else {
+                                        MUTED
+                                    }))
                                     .child(format!("{:02}", i + 1)),
                             )
+                            .when(will_delete, |d| {
+                                d.child(icon("trash").size(px(12.)).text_color(rgb(0xff9991)))
+                            })
                             .when(s.hidden, |d| {
                                 d.child(icon("eye-off").size(px(12.)).text_color(rgb(MUTED)))
                             })
@@ -2822,6 +2843,7 @@ impl Editor {
                                 CutLayers => ("unlink", "⌘X"),
                                 PasteLayers(_) => ("plus-square", ""),
                                 Group => ("auto", "⇧A"),
+                                Ungroup => ("unlink", "⌥⌘G"),
                                 ChooseLayer => ("layers", ""),
                                 Rename(_) => ("pencil", "⌘R"),
                                 Parent => ("up", "⇧↵"),

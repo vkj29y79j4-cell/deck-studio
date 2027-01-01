@@ -79,6 +79,11 @@ fn find(key: &str) -> Option<(&'static Set, usize)> {
     let i = LIB.names[set.start..set.end].binary_search(&key).ok()?;
     Some((set, set.start + i))
 }
+pub fn missing(key: &str) -> bool {
+    find(key).is_none()
+}
+pub const FALLBACK_SVG: &[u8] = include_bytes!("../lucide/shapes.svg");
+
 pub fn colored(key: &str) -> bool {
     find(key).is_some_and(|(s, _)| s.color)
 }
@@ -114,7 +119,10 @@ pub fn glyph(key: &str, size: f32, color: u32) -> AnyElement {
             .size(px(size))
             .text_color(rgb(color))
             .into_any_element(),
-        None => icon("shapes").size(px(size)).into_any_element(),
+        None => icon("shapes")
+            .size(px(size))
+            .text_color(rgb(color))
+            .into_any_element(),
     }
 }
 pub fn assign(n: &mut Node, i: usize) {

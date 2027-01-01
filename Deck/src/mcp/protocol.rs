@@ -9,12 +9,12 @@ fn schema(name: &str, description: &str, props: V, required: &[&str]) -> V {
 }
 fn tools() -> V {
     let page = json!({"type":"integer","minimum":1,"description":"1-based slide number"});
-    let revision = json!({"type":"string","description":"Current revision from deck_inspect or the last successful change"});
+    let revision = json!({"type":"string","description":"Current revision from deck_check, deck_inspect or the last successful change"});
     let text = json!({"type":"string"});
     let color = json!({"type":"string","pattern":"^#[0-9a-fA-F]{6}$"});
     let rect = json!({"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4,"description":"[x,y,width,height] in 1280 x 720 slide coordinates"});
     let node = json!({"type":"object","additionalProperties":false,"required":["kind","rect"],"properties":{
- "kind":{"enum":["text","rectangle","ellipse","star","code","table","chart","frame"]},"rect":rect,"text":text,"color":color,"font":{"type":"number","minimum":8,"maximum":160},"bold":{"type":"boolean"},"radius":{"type":"number","minimum":0,"maximum":360},
+ "match_key":{"type":"string","minLength":1,"description":"Use the same key for matching elements of one kind across slides in this batch. Unique per slide."},"kind":{"enum":["text","rectangle","ellipse","star","code","table","chart","frame"]},"rect":rect,"text":text,"color":color,"font":{"type":"number","minimum":8,"maximum":160},"bold":{"type":"boolean"},"radius":{"type":"number","minimum":0,"maximum":360},
  "flow":{"enum":["free","row","column","grid"]},"gap":{"type":"number","minimum":0,"maximum":256},"padding":{"type":"number","minimum":0,"maximum":256},"parent":{"type":"integer","minimum":0,"description":"0-based index of an earlier frame in this slide's elements. Child coordinates are local."},
  "rows":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"array","items":text,"minItems":1,"maxItems":16},"description":"Table or chart data including header. Chart requires 1–4 numeric series."},
  "chart":{"enum":["columns","line","bars"]},"unit":{"enum":["","%","$","k","M"]}}});
@@ -25,12 +25,12 @@ fn tools() -> V {
     let edit = json!({"type":"object","required":["slide","id"],"additionalProperties":false,"properties":{
  "slide":page,"id":text,"rows":props["rows"],"unit":props["unit"],"padding":props["padding"],"gap":props["gap"],"text":text,"rect":rect,"color":color,"font":{"type":"number","minimum":8,"maximum":160},"bold":{"type":"boolean"}}});
     json!({"tools":[
-    schema("deck_inspect","Start here. Get the connected deck's revision, theme, slide titles and current selection.",json!({}),&[]),
-    schema("deck_slide","Read a slide's editable layer IDs, text, position, colors and data. No image source bytes.",json!({"slide":page}),&["slide"]),
-    schema("deck_compose","Append up to 20 slides in one undo step. An empty first slide is reused. Use title/body for automatic typography or elements for custom designs. Optional theme applies to the whole deck.",json!({"revision":revision,"slides":{"type":"array","minItems":1,"maxItems":20,"items":slide},"theme":{"enum":crate::model::PALETTES.iter().map(|v|v.0).collect::<Vec<_>>()}}),&["revision","slides"]),
+    schema("deck_inspect","Start here. Get the connected deck's revision, read-only status, theme, slide titles and current selection.",json!({}),&[]),
+    schema("deck_slide","Read a slide's editable layer IDs, text, position, colors and data. Hidden slides are accessible by number.",json!({"slide":page}),&["slide"]),
+    schema("deck_compose","Append up to 20 slides in one undo step. A pristine first slide is reused. Use title/body for automatic typography or elements for custom designs. Optional theme applies to the whole deck.",json!({"revision":revision,"slides":{"type":"array","minItems":1,"maxItems":20,"items":slide},"theme":{"enum":crate::model::PALETTES.iter().map(|v|v.0).collect::<Vec<_>>()}}),&["revision","slides"]),
     schema("deck_update","Atomically edit unlocked layers by ID, including chart/table rows, frame padding and gap. Text replaces the entire text layer and resets inline spans. Rectangles on child layers are local to the parent.",json!({"revision":revision,"changes":{"type":"array","minItems":1,"maxItems":100,"items":edit}}),&["revision","changes"]),
-    schema("deck_preview","Render one slide as a PNG for visual review.",json!({"slide":page}),&["slide"]),
-    schema("deck_check","Check visible slides for overflow, missing images and invalid data before handoff.",json!({}),&[]),
+    schema("deck_preview","Render a PNG and return its revision. Pass the revision from deck_check or deck_inspect to reject stale slide numbers.",json!({"slide":page,"revision":revision}),&["slide"]),
+    schema("deck_check","Check visible slides for layout, readability, missing assets and data issues. Returns the checked revision.",json!({}),&[]),
     schema("deck_export","Create a new file in Documents/Deck Studio Exports. Never overwrites the source. PDF/PPTX are static and exclude hidden slides. Deck copies include all slides.",json!({"revision":revision,"format":{"enum":["deck","pdf","pptx_visual","pptx_editable"]}}),&["revision","format"])
     ]})
 }

@@ -28,7 +28,8 @@ struct Request {
     call: Call,
     reply: mpsc::Sender<Result<Job>>,
 }
-const OFFLINE: &str = "Open a deck and enable Settings → Agentic Core → Share this deck.";
+const OFFLINE: &str =
+    "Open a deck and choose Read only or Share this deck in Settings → Agentic Core.";
 fn home() -> Result<PathBuf> {
     Ok(PathBuf::from(
         std::env::var_os("HOME").context("Missing home directory")?,
@@ -66,6 +67,7 @@ pub struct Session {
     revision: Id,
     snapshot: Option<Deck>,
     pub calls: usize,
+    pub read_only: bool,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -74,7 +76,7 @@ impl Drop for Session {
         let _ = fs::remove_file(&self.path);
     }
 }
-pub fn start(w: &Window, cx: &mut Cx) -> Result<Session> {
+pub fn start(w: &Window, cx: &mut Cx, read_only: bool) -> Result<Session> {
     let path = socket()?;
     let dir = path.parent().context("Invalid socket path")?;
     fs::DirBuilder::new()
@@ -103,6 +105,7 @@ pub fn start(w: &Window, cx: &mut Cx) -> Result<Session> {
         revision: Id::new_v4(),
         snapshot: None,
         calls: 0,
+        read_only,
     };
     let (tx, rx) = async_channel::bounded::<Request>(1);
     std::thread::Builder::new()
@@ -187,6 +190,38 @@ fn export_copy(deck: Deck, fmt: Format) -> Result<V> {
     };
     Ok(text(json!({"path":path,"slides":pages})))
 }
+impl Call {
+    fn check_access(&self, read_only: bool) -> Result<()> {
+        ensure!(
+            !read_only
+                || matches!(
+                    self,
+                    Self::DeckInspect {}
+                        | Self::DeckSlide { .. }
+                        | Self::DeckPreview { .. }
+                        | Self::DeckCheck {}
+                ),
+            "Read-only session. Editing and exporting are disabled."
+        );
+        Ok(())
+    }
+
+    fn check_revision(&self, current: Id) -> Result<()> {
+        let requested = match self {
+            Self::DeckUpdate { revision, .. }
+            | Self::DeckCompose { revision, .. }
+            | Self::DeckExport { revision, .. } => Some(*revision),
+            Self::DeckPreview { revision, .. } => *revision,
+            _ => None,
+        };
+        ensure!(
+            requested.is_none_or(|r| r == current),
+            "Deck changed. Call deck_inspect and reconcile your changes."
+        );
+        Ok(())
+    }
+}
+
 impl Editor {
     fn agent_revision(&mut self) -> Id {
         let session = self.ui.agent.as_mut().unwrap();
@@ -211,6 +246,8 @@ impl Editor {
                 && self.ui.tree.rename.is_none(),
             "Editor busy. Finish the active edit or presentation first."
         );
+        let read_only = self.ui.agent.as_ref().context("Session ended")?.read_only;
+        call.check_access(read_only)?;
         let writing = matches!(call, Call::DeckUpdate { .. } | Call::DeckCompose { .. });
         if writing {
             ensure!(
@@ -230,19 +267,11 @@ impl Editor {
         }
         let revision = self.agent_revision();
         self.ui.agent.as_mut().unwrap().calls += 1;
-        if let Call::DeckUpdate { revision: r, .. }
-        | Call::DeckCompose { revision: r, .. }
-        | Call::DeckExport { revision: r, .. } = &call
-        {
-            ensure!(
-                *r == revision,
-                "Deck changed. Call deck_inspect and reconcile your changes."
-            )
-        }
+        call.check_revision(revision)?;
         let deck = &self.s.doc;
         match call {
             Call::DeckInspect {} => ready(
-                json!({"title":self.doc_title(),"revision":revision,"active":self.s.i+1,"selected":self.s.sel,"theme":PALETTES[deck.preset].0,"slides":deck.slides.iter().enumerate().map(|(i,s)|json!({"slide":i+1,"hidden":s.hidden,"layers":s.nodes.len(),"title":s.nodes.iter().find(|n|n.kind==Kind::Text&&!s.blocked(n.id,false)).map(|n|n.text.chars().take(100).collect::<String>())})).collect::<Vec<_>>()}),
+                json!({"read_only":read_only,"title":self.doc_title(),"revision":revision,"active":self.s.i+1,"selected":self.s.sel,"theme":PALETTES[deck.preset].0,"slides":deck.slides.iter().enumerate().map(|(i,s)|json!({"slide":i+1,"hidden":s.hidden,"layers":s.nodes.len(),"title":s.nodes.iter().find(|n|n.kind==Kind::Text&&!s.blocked(n.id,false)).map(|n|n.text.chars().take(100).collect::<String>())})).collect::<Vec<_>>()}),
             ),
             Call::DeckSlide { slide } => {
                 let s = deck
@@ -253,7 +282,7 @@ impl Editor {
                     json!({"slide":slide,"revision":revision,"background":format!("#{:06X}",s.bg),"inset":s.inset,"layers":s.nodes.iter().map(|n|json!({"id":n.id,"kind":n.kind,"name":n.name(),"locked":s.blocked(n.id,true),"hidden":s.blocked(n.id,false),"parent":n.parent,"rect":if n.parent.is_some(){n.rect}else{s.world(n)},"color":format!("#{:06X}",n.color),"font":n.font,"bold":n.bold,"text":if matches!(n.kind,Kind::Text|Kind::Code|Kind::Table|Kind::Chart){&n.text}else{""},"unit":n.unit,"image":n.fill.image.is_some(),"gap":n.gap,"padding":n.padding.unwrap_or([n.pad;4]),"rows":matches!(n.kind,Kind::Table|Kind::Chart).then(||crate::blocks::stored_grid(&n.text)),"flow":n.flow})).collect::<Vec<_>>()}),
                 )
             }
-            Call::DeckPreview { slide } => {
+            Call::DeckPreview { slide, .. } => {
                 let s = deck
                     .slides
                     .get(slide.wrapping_sub(1))
@@ -268,9 +297,10 @@ impl Editor {
                         [0., 0., 1280., 720.],
                     )
                     .map_err(anyhow::Error::msg)?;
-                    Ok(
-                        json!({"content":[{"type":"image","mimeType":"image/png","data":STANDARD.encode(png)}]}),
-                    )
+                    Ok(json!({"content":[
+                        {"type":"image","mimeType":"image/png","data":STANDARD.encode(png)},
+                        {"type":"text","text":json!({"revision":revision,"slide":slide}).to_string()},
+                    ]}))
                 }))
             }
             Call::DeckCheck {} => {
@@ -319,6 +349,68 @@ impl Editor {
                     json!({"revision":revision,"slide":self.s.i+1,"count":self.s.doc.slides.len()}),
                 )
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(tool: &str, args: V) -> Call {
+        serde_json::from_value(json!({"tool":tool,"args":args})).unwrap()
+    }
+
+    #[test]
+    fn preview_accepts_only_the_current_revision_when_supplied() {
+        let current = Id::new_v4();
+        let stale = Id::new_v4();
+        for args in [json!({"slide":1}), json!({"slide":1,"revision":current})] {
+            assert!(call("deck_preview", args).check_revision(current).is_ok());
+        }
+        assert!(
+            call("deck_preview", json!({"slide":1,"revision":stale}))
+                .check_revision(current)
+                .unwrap_err()
+                .to_string()
+                .contains("Deck changed")
+        );
+    }
+
+    #[test]
+    fn read_only_sharing_allows_all_reads_and_rejects_all_writes() {
+        let revision = Id::new_v4();
+        for (tool, args) in [
+            ("deck_inspect", json!({})),
+            ("deck_slide", json!({"slide":1})),
+            ("deck_check", json!({})),
+            ("deck_preview", json!({"slide":1,"revision":revision})),
+        ] {
+            assert!(call(tool, args).check_access(true).is_ok(), "{tool}");
+        }
+        for (tool, args) in [
+            (
+                "deck_compose",
+                json!({"revision":revision,"slides":[{"title":"Test"}]}),
+            ),
+            (
+                "deck_update",
+                json!({"revision":revision,"changes":[{"id":Id::new_v4(),"slide":1,"text":"Changed"}]}),
+            ),
+            ("deck_export", json!({"revision":revision,"format":"deck"})),
+            ("deck_export", json!({"revision":revision,"format":"pdf"})),
+            (
+                "deck_export",
+                json!({"revision":revision,"format":"pptx_visual"}),
+            ),
+            (
+                "deck_export",
+                json!({"revision":revision,"format":"pptx_editable"}),
+            ),
+        ] {
+            let request = call(tool, args);
+            assert!(request.check_access(false).is_ok(), "{tool}");
+            assert!(request.check_access(true).is_err(), "{tool}");
         }
     }
 }

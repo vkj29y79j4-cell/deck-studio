@@ -602,6 +602,9 @@ impl Slide {
     }
     pub fn visible_bounds(&self, n: &Node) -> [f32; 4] {
         let [x, y, w, h] = self.world(n);
+        if n.kind.linear() {
+            return n.contour_bounds(x, y, n.rotation);
+        }
         if n.rotation == 0. {
             return [x, y, w, h];
         }
@@ -1309,7 +1312,7 @@ fn stroke_default() -> f32 {
 fn opaque() -> f32 {
     1.
 }
-fn default_time() -> f32 {
+pub(crate) fn default_time() -> f32 {
     0.36
 }
 impl Kind {
@@ -1325,6 +1328,27 @@ impl Kind {
     }
 }
 impl Node {
+    pub(crate) fn contour_bounds(&self, x: f32, y: f32, rotation: f32) -> [f32; 4] {
+        let [_, _, w, h] = self.rect;
+        let points = self.outline();
+        if points.is_empty() {
+            return [x, y, w, h];
+        }
+        let (sin, cos) = rotation.to_radians().sin_cos();
+        let (cx, cy) = (w * 0.5, h * 0.5);
+        let (mut left, mut top) = (f32::INFINITY, f32::INFINITY);
+        let (mut right, mut bottom) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+        for [px, py] in points {
+            let (dx, dy) = (px - cx, py - cy);
+            let sx = x + cx + dx * cos - dy * sin;
+            let sy = y + cy + dx * sin + dy * cos;
+            left = left.min(sx);
+            top = top.min(sy);
+            right = right.max(sx);
+            bottom = bottom.max(sy);
+        }
+        [left, top, right - left, bottom - top]
+    }
     // The same outline drives rendering and pointer selection.
     pub fn outline(&self) -> Vec<[f32; 2]> {
         let [_, _, w, h] = self.rect;

@@ -1,6 +1,8 @@
 use crate::model::{Deck, Kind, Node, Slide};
 use std::path::Path;
 
+const MISSING_ICON: &str = "Missing icon";
+
 pub fn check(deck: &Deck, path: &Path, extension: &str) -> Result<(), String> {
     if !path
         .extension()
@@ -12,7 +14,10 @@ pub fn check(deck: &Deck, path: &Path, extension: &str) -> Result<(), String> {
     if deck.slides.iter().all(|s| s.hidden) {
         return Err("All slides hidden. Unhide a slide to export.".into());
     }
-    if let Some(issue) = issues(deck, None).first() {
+    if let Some(issue) = issues(deck, None)
+        .iter()
+        .find(|issue| issue.kind != MISSING_ICON)
+    {
         return Err(format!(
             "Slide {} · {} · {}",
             issue.page + 1,
@@ -68,6 +73,9 @@ pub(crate) fn issues(deck: &Deck, selection: Option<&[usize]>) -> Vec<crate::pro
             let id = Some(n.id);
             if broken(&n.fill.image) {
                 flag(id, n.name(), "Replace image")
+            }
+            if n.kind == Kind::Icon && crate::library::missing(&n.text) {
+                flag(id, n.name(), MISSING_ICON)
             }
             if n.kind == Kind::Table {
                 if let Some(cell) = &crate::blocks::table_layout(n).overflow {
@@ -328,6 +336,12 @@ pub(crate) mod mac_pdf {
             leading: *mut f64,
         ) -> f64;
         fn CTLineCreateWithAttributedString(attr_string: *const c_void) -> *const c_void;
+        fn CTLineGetOffsetForStringIndex(
+            line: *const c_void,
+            index: isize,
+            secondary: *mut f64,
+        ) -> f64;
+        fn CTFontGetXHeight(font: *const c_void) -> f64;
         fn CTLineDraw(line: *const c_void, context: *mut c_void);
         static kCTFontAttributeName: *const c_void;
         static kCTForegroundColorAttributeName: *const c_void;
@@ -754,6 +768,9 @@ pub(crate) mod mac_pdf {
                 );
             }
 
+            // Core Text draws underlines but requires custom strike painting.
+            let mut strikes = Vec::new();
+            let mut cursor = 0;
             for span in &n.spans {
                 let start = span.start.min(n.text.len());
                 let end = span.end.min(n.text.len());
@@ -766,6 +783,13 @@ pub(crate) mod mac_pdf {
                     location: loc,
                     length: len,
                 };
+                if n.decoration & 8 != 0 && cursor < loc {
+                    strikes.push((cursor..loc, n.color));
+                }
+                cursor = loc + len;
+                if span.flags & 8 != 0 {
+                    strikes.push((loc..cursor, span.color.unwrap_or(n.color)));
+                }
                 let sf = make_font(
                     n.family_name(),
                     n.font,
@@ -802,6 +826,13 @@ pub(crate) mod mac_pdf {
                     );
                 }
             }
+
+            if n.decoration & 8 != 0 && cursor < full.length {
+                strikes.push((cursor..full.length, n.color));
+            }
+            let thickness = (n.font * 0.055).max(0.5);
+            let strike_y = (CTFontGetXHeight(base_font.0) as f32 - thickness) * 0.5;
+            let mut strikes = strikes.as_slice();
 
             // A Core Text frame drops the last line if its font metrics exceed
             // the editor's line height. Place baselines explicitly, as on canvas.
@@ -851,6 +882,23 @@ pub(crate) mod mac_pdf {
                     CGContextScaleCTM(ctx, 1., -1.);
                     CGContextSetTextMatrix(ctx, IDENTITY);
                     CTLineDraw(line.0, ctx);
+                    while strikes.first().is_some_and(|(span, _)| span.end <= index) {
+                        strikes = &strikes[1..];
+                    }
+                    for (span, color) in strikes {
+                        if span.start >= index + len {
+                            break;
+                        }
+                        let offset = |i| CTLineGetOffsetForStringIndex(line.0, i, ptr::null_mut());
+                        let start = offset(span.start.max(index)) as f32;
+                        let end = offset(span.end.min(index + len)) as f32;
+                        let (r, g, b) = rgb_f64(*color);
+                        CGContextSetRGBFillColor(ctx, r, g, b, 1.);
+                        CGContextFillRect(
+                            ctx,
+                            rect_of(start.min(end), strike_y, (start - end).abs(), thickness),
+                        );
+                    }
                     CGContextRestoreGState(ctx);
                     index += len;
                     top += leading;
@@ -1500,12 +1548,11 @@ pub(crate) mod mac_pdf {
 
     #[allow(unexpected_cfgs)]
     fn draw_icon(ctx: *mut c_void, space: *const c_void, n: &Node, x: f32, y: f32, w: f32, h: f32) {
-        let Some(bytes) = library::svg_bytes(&n.text) else {
-            return;
-        };
+        let bytes = library::svg_bytes(&n.text);
+        let colored = bytes.is_some() && library::colored(&n.text);
+        let bytes = bytes.as_deref().unwrap_or(library::FALLBACK_SVG);
         let side = w.min(h);
         let px_side = ((side * 3.0).ceil() as usize).clamp(64, 512);
-        let colored = library::colored(&n.text);
         let mut rgba = vec![0u8; px_side * px_side * 4];
         unsafe {
             let ns_data: *mut objc::runtime::Object =
@@ -1707,63 +1754,42 @@ pub(crate) mod mac_pdf {
                                 clip_shape(ctx, n, -w * 0.5, -h * 0.5, w, h);
                                 CGContextRotateCTM(ctx, -(n.rotation.to_radians() as f64));
                                 CGContextTranslateCTM(ctx, -cx, -cy);
-                                draw_placed_image(
-                                    ctx,
-                                    space,
-                                    encoded,
-                                    n.fill.placement,
-                                    vx,
-                                    vy,
-                                    vw,
-                                    vh,
-                                );
                             } else {
                                 clip_shape(ctx, n, x, y, w, h);
-                                draw_placed_image(
-                                    ctx,
-                                    space,
-                                    encoded,
-                                    n.fill.placement,
-                                    x,
-                                    y,
-                                    w,
-                                    h,
-                                );
                             }
+                            draw_placed_image(
+                                ctx,
+                                space,
+                                encoded,
+                                n.fill.placement,
+                                vx,
+                                vy,
+                                vw,
+                                vh,
+                            );
                             CGContextRestoreGState(ctx);
                         } else if n.color != 0 || n.kind != Kind::Frame || n.fill.end.is_some() {
                             CGContextSaveGState(ctx);
-                            if n.rotation != 0.0 {
-                                let cx = (x + w * 0.5) as f64;
-                                let cy = (y + h * 0.5) as f64;
-                                CGContextTranslateCTM(ctx, cx, cy);
-                                CGContextRotateCTM(ctx, n.rotation.to_radians() as f64);
-                                clip_shape(ctx, n, -w * 0.5, -h * 0.5, w, h);
-                                draw_paint(
-                                    ctx,
-                                    space,
-                                    -w * 0.5,
-                                    -h * 0.5,
-                                    w,
-                                    h,
-                                    n.color,
-                                    n.fill.end,
-                                    n.fill.angle,
-                                );
+                            CGContextTranslateCTM(ctx, (x + w * 0.5) as f64, (y + h * 0.5) as f64);
+                            CGContextRotateCTM(ctx, n.rotation.to_radians() as f64);
+                            let (left, top) = (-w * 0.5, -h * 0.5);
+                            clip_shape(ctx, n, left, top, w, h);
+                            let [px, py, pw, ph] = if n.kind.linear() {
+                                n.contour_bounds(left, top, 0.)
                             } else {
-                                clip_shape(ctx, n, x, y, w, h);
-                                draw_paint(
-                                    ctx,
-                                    space,
-                                    x,
-                                    y,
-                                    w,
-                                    h,
-                                    n.color,
-                                    n.fill.end,
-                                    n.fill.angle,
-                                );
-                            }
+                                [left, top, w, h]
+                            };
+                            draw_paint(
+                                ctx,
+                                space,
+                                px,
+                                py,
+                                pw,
+                                ph,
+                                n.color,
+                                n.fill.end,
+                                n.fill.angle,
+                            );
                             CGContextRestoreGState(ctx);
                         }
                     }
@@ -1947,6 +1973,72 @@ mod tests {
 #[cfg(all(test, target_os = "macos"))]
 mod reliability {
     use super::*;
+
+    #[test]
+    fn price_strike_decorates_only_the_selected_range() {
+        use mac_pdf::{Part, raster};
+        let mut slide = crate::model::demo().slides.remove(0);
+        slide.inset = [0.; 4];
+        let mut price = Node::new(Kind::Text, [0., 0., 420., 90.], 0);
+        let old_price = "1000 ₽";
+        price.text = format!("{old_price} 700 ₽");
+        price.font = 56.;
+        let mut render = |n: &Node| {
+            slide.nodes = vec![n.clone()];
+            let png = raster(&slide, 0, Part::Object(0), [0., 0., 420., 90.]).unwrap();
+            image::load_from_memory(&png).unwrap().into_rgba8()
+        };
+        let unmarked = render(&price);
+        price.format_text(0..old_price.len(), 8);
+        let old_marked = render(&price);
+        price.format_text(0..0, 8);
+        let all_marked = render(&price);
+        price.format_text(old_price.len()..price.text.len(), 8);
+        assert_eq!(render(&price), old_marked);
+
+        let changed_columns = |image: &image::RgbaImage| {
+            (0..image.width())
+                .filter(|&x| {
+                    (0..image.height()).any(|y| image.get_pixel(x, y) != unmarked.get_pixel(x, y))
+                })
+                .collect::<Vec<_>>()
+        };
+        let old = changed_columns(&old_marked);
+        let all = changed_columns(&all_marked);
+        assert!(old.len() > 200 && old[0] < 4, "missing old-price strike");
+        assert!(all.last().unwrap() - old.last().unwrap() > 200);
+        assert!(old.iter().all(|x| all.contains(x)));
+    }
+
+    #[test]
+    fn missing_icon_warns_at_its_layer_and_renders_the_placeholder() {
+        let mut deck = crate::model::demo();
+        deck.slides.truncate(1);
+        let mut icon = Node::new(Kind::Icon, [20., 20., 48., 48.], 0x125ba9);
+        icon.text = "unknown/example".into();
+        let id = icon.id;
+        deck.slides[0].nodes = vec![icon];
+        let warnings = issues(&deck, None);
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].kind, MISSING_ICON);
+        assert_eq!(warnings[0].id, Some(id));
+        assert_eq!(warnings[0].page, 0);
+
+        let bounds = deck.slides[0].world(&deck.slides[0].nodes[0]);
+        let png = mac_pdf::raster(&deck.slides[0], 0, mac_pdf::Part::Object(0), bounds).unwrap();
+        let rgba = image::load_from_memory(&png).unwrap().into_rgba8();
+        assert!(
+            rgba.pixels()
+                .any(|pixel| pixel.0 == [0x12, 0x5b, 0xa9, 255])
+        );
+        assert!(rgba.pixels().any(|pixel| pixel.0[3] == 0));
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            export_pdf(&deck, &dir.path().join("placeholder.pdf")).unwrap(),
+            1
+        );
+    }
+
     #[test]
     fn table_wrap_and_refuse_clipping() {
         let mut d = crate::model::demo();

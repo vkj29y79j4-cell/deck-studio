@@ -497,6 +497,15 @@ impl Editor {
                         Action("copy", "Duplicate layer", "⌘D", Copy, "копия"),
                         Action("trash", "Delete layer", "⌫", Delete, "удалить"),
                     ]);
+                    if self.s.ungroupable_frame().is_some() {
+                        a.push(Action(
+                            "unlink",
+                            "Ungroup frame",
+                            "⌥⌘G",
+                            Ungroup,
+                            "разгруппировать",
+                        ));
+                    }
                     if self.ui.clipboard.is_some() {
                         a.push(Action("copy", "Paste", "⌘V", PasteLayers(None), "вставить"));
                     }

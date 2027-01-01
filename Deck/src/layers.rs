@@ -46,6 +46,45 @@ impl Tree {
     }
 }
 impl Slide {
+    pub fn ungroup_frame(&mut self, id: Id) -> Vec<Id> {
+        if !self.nodes.iter().any(|n| n.parent == Some(id)) {
+            return Vec::new();
+        }
+        let frame = self.get(id);
+        let [x, y, ..] = frame.rect;
+        let (parent, opacity) = (frame.parent, frame.opacity);
+        let free_parent = parent.filter(|&p| self.get(p).flow != Flow::Free);
+        let mut children = Vec::new();
+        for node in &mut self.nodes {
+            if free_parent == Some(node.id) {
+                // Keep the laid-out positions when removing a slot from an auto layout.
+                node.flow = Flow::Free;
+                for mode in &mut node.modes {
+                    if *mode == Mode::Hug {
+                        *mode = Mode::Fixed;
+                    }
+                }
+            }
+            let promoted = node.parent == Some(id);
+            if promoted || free_parent.is_some_and(|p| node.parent == Some(p)) {
+                for mode in &mut node.modes {
+                    if *mode == Mode::Fill {
+                        *mode = Mode::Fixed;
+                    }
+                }
+            }
+            if promoted {
+                node.parent = parent;
+                node.rect[0] += x;
+                node.rect[1] += y;
+                node.opacity *= opacity;
+                children.push(node.id);
+            }
+        }
+        self.nodes.retain(|node| node.id != id);
+        children
+    }
+
     // The layer panel shows the frontmost sibling first. A central drop nests
     // into a frame, while the top/bottom edges set the sibling draw order.
     pub fn drop_layer(&mut self, source: Id, target: (Id, i8)) -> bool {
@@ -174,6 +213,60 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::model::*;
+
+    #[test]
+    fn ungroup_preserves_world_geometry_and_draw_order() {
+        for parent_flow in [None, Some(Flow::Free), Some(Flow::Column), Some(Flow::Grid)] {
+            let mut d = demo();
+            let s = &mut d.slides[0];
+            s.inset = [12.; 4];
+            s.nodes.clear();
+            let parent = parent_flow.map(|flow| {
+                let mut n = Node::new(Kind::Frame, [50., 70., 700., 500.], INK);
+                n.flow = flow;
+                let id = n.id;
+                s.nodes.push(n);
+                id
+            });
+            let mut behind = Node::new(Kind::Rectangle, [10., 10., 36., 36.], RED);
+            behind.parent = parent;
+            let mut frame = Node::new(Kind::Frame, [80., 60., 250., 120.], 0);
+            frame.parent = parent;
+            frame.opacity = 0.5;
+            frame.flow = Flow::Row;
+            let mut branch = Node::new(Kind::Frame, [20., 50., 60., 60.], 0);
+            branch.parent = Some(frame.id);
+            branch.modes[0] = Mode::Fill;
+            let mut leaf = Node::new(Kind::Rectangle, [12., 15., 20., 20.], RED);
+            leaf.parent = Some(branch.id);
+            let mut child = Node::new(Kind::Rectangle, [20., 50., 60., 60.], RED);
+            child.parent = Some(frame.id);
+            let mut front = Node::new(Kind::Rectangle, [10., 10., 36., 36.], RED);
+            front.parent = parent;
+            let (frame_id, branch_id, leaf_id, child_id) = (frame.id, branch.id, leaf.id, child.id);
+            s.nodes.extend([behind, frame, branch, leaf, child, front]);
+            s.layout(|_| [10., 10.]);
+            let before: Vec<_> = s
+                .nodes
+                .iter()
+                .filter(|n| n.id != frame_id)
+                .map(|n| (n.id, s.world(n), s.alpha(n)))
+                .collect();
+            assert_eq!(s.ungroup_frame(frame_id), vec![branch_id, child_id]);
+            s.layout(|_| [10., 10.]);
+            let after: Vec<_> = s
+                .nodes
+                .iter()
+                .map(|n| (n.id, s.world(n), s.alpha(n)))
+                .collect();
+            assert_eq!(before, after, "parent flow: {parent_flow:?}");
+            assert_eq!(s.get(branch_id).parent, parent);
+            assert_eq!(s.get(child_id).parent, parent);
+            assert_eq!(s.get(leaf_id).parent, Some(branch_id));
+            d.validate().unwrap();
+        }
+    }
+
     #[test]
     fn reparent_preserves_position_and_order() {
         let mut s = demo().slides.remove(0);

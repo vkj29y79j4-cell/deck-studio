@@ -135,6 +135,82 @@ impl Appearance {
         changed
     }
 }
+fn contrast_ratio(a: u32, b: u32) -> f32 {
+    fn luminance(rgb: u32) -> f32 {
+        let channel = |shift: u32| {
+            let c = ((rgb >> shift) & 255) as f32 / 255.;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+pub(crate) fn readable_ink(colors: [u32; 5], bg: u32) -> u32 {
+    [
+        colors[1], colors[0], colors[3], colors[4], colors[2], 0, 0xffffff,
+    ]
+    .into_iter()
+    .find(|&ink| contrast_ratio(ink, bg) >= 4.5)
+    .unwrap_or(INK)
+}
+
+// Only infer a backdrop when the whole text box is on one solid surface.
+fn text_warning(s: &Slide, index: usize, prior: &[(usize, [f32; 4])]) -> Option<&'static str> {
+    let n = &s.nodes[index];
+    let [x, y, w, h] = s.visible_bounds(n);
+    let mut bg = (s.fill.image.is_none() && s.fill.end.is_none()).then_some(s.bg);
+    let mut covered = false;
+    for &(i, [l, t, width, height]) in prior.iter().rev() {
+        if x + w <= l || l + width <= x || y + h <= t || t + height <= y {
+            continue;
+        }
+        let under = &s.nodes[i];
+        if under.kind == Kind::Text {
+            // The original automatic title/body pair had no shared frame.
+            let auto = |v: &Node| v.motion == 1 && v.modes[1] == model::Mode::Hug;
+            if (auto(n) || auto(under))
+                && n.rotation == 0.
+                && under.rotation == 0.
+                && (x + w).min(l + width) - x.max(l) > 2.
+                && (y + h).min(t + height) - y.max(t) > 2.
+            {
+                return Some("Text overlap");
+            }
+            continue;
+        }
+        let solid = under.fill.image.is_none() && under.fill.end.is_none();
+        if covered || (under.kind == Kind::Frame && solid && under.color == 0) {
+            continue;
+        }
+        covered = true;
+        bg = (solid
+            && matches!(under.kind, Kind::Frame | Kind::Rectangle)
+            && under.rotation == 0.
+            && under.compound.is_none()
+            && s.alpha(under) >= 0.999
+            && l <= x
+            && t <= y
+            && l + width >= x + w
+            && t + height >= y + h)
+            .then_some(under.color);
+    }
+    if n.spans.iter().any(|span| span.color.is_some()) {
+        return None;
+    }
+    let threshold = if n.font >= 24. || (n.bold && n.font >= 18.67) {
+        3.
+    } else {
+        4.5
+    };
+    (contrast_ratio(n.color, bg?) < threshold).then_some("Low contrast")
+}
+
 pub struct Hit {
     pub page: usize,
     pub id: Option<Id>,
@@ -267,7 +343,8 @@ impl Finder {
             }
             state.pages += 1;
             let mut seen = false;
-            for n in &s.nodes {
+            let mut prior = Vec::new();
+            for (index, n) in s.nodes.iter().enumerate() {
                 if s.blocked(n.id, false) || s.alpha(n) <= 0.001 {
                     continue;
                 }
@@ -289,12 +366,13 @@ impl Finder {
                         if size[0] > n.rect[2] + 2.5 || size[1] > n.rect[3] + 0.5 {
                             Some("Text overflow")
                         } else {
-                            None
+                            text_warning(s, index, &prior)
                         }
                     }
                 } else {
                     None
                 };
+                prior.push((index, [x, y, w, h]));
                 if let Some(reason) = reason {
                     let label = if n.name().trim().is_empty() {
                         format!("{:?}", n.kind)
@@ -610,5 +688,38 @@ mod tests {
         assert_eq!(s.nodes[1].font, 42.);
         assert_eq!(s.nodes[1].text, text);
         assert_ne!(s.nodes[0].font, 42.);
+    }
+}
+
+#[::core::prelude::v1::test]
+fn review_readability_and_card_backgrounds() {
+    let mut d = demo();
+    d.slides.truncate(1);
+    let slide = &mut d.slides[0];
+    slide.bg = INK;
+    let mut text = Node::new(Kind::Text, [60., 40., 300., 60.], INK);
+    text.motion = 1;
+    text.modes[1] = model::Mode::Hug;
+    slide.nodes = vec![text.clone()];
+    let review = |doc: &Deck| {
+        Finder::review(doc, None, |_| [100., 60.])
+            .hits
+            .into_iter()
+            .map(|h| h.kind)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(review(&d), vec!["Low contrast"]);
+    d.slides[0]
+        .nodes
+        .insert(0, Node::new(Kind::Rectangle, [20., 20., 460., 180.], PAPER));
+    assert!(review(&d).is_empty());
+    text.id = Id::new_v4();
+    text.rect[1] = 88.;
+    d.slides[0].nodes.push(text);
+    assert_eq!(review(&d), vec!["Text overlap"]);
+    for (_, colors) in PALETTES {
+        for bg in [INK, PAPER, 0x777777, 0x101010, 0xffffff, 0] {
+            assert!(contrast_ratio(readable_ink(colors, bg), bg) >= 4.5);
+        }
     }
 }

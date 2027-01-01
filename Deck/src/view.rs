@@ -347,7 +347,7 @@ impl Editor {
         }
         self.spacing_overlay(sheet, z)
     }
-    fn sidebar(&mut self, w: &Window, cx: &Cx) -> Div {
+    fn sidebar(&mut self, w: &Window, cx: &Cx, delete_preview: bool) -> Div {
         let (pos, active) =
             self.ui
                 .tab
@@ -574,6 +574,7 @@ impl Editor {
                     let s = &editor.s.doc.slides[i];
                     let is_current = i == editor.s.i;
                     let is_sel = active.contains(&i);
+                    let will_delete = delete_preview && is_sel;
                     let bounds_ref = editor.ui.slide_bounds.clone();
                     let drop_before = editor.ui.slide_drop == Some(i);
                     let drop_after = i + 1 == count && editor.ui.slide_drop == Some(count);
@@ -638,7 +639,9 @@ impl Editor {
                                                 .text_center()
                                                 .text_size(px(11.))
                                                 .font_weight(FontWeight::MEDIUM)
-                                                .text_color(rgb(if is_current {
+                                                .text_color(rgb(if will_delete {
+                                                    0xff9991
+                                                } else if is_current {
                                                     ACCENT
                                                 } else if is_sel {
                                                     TEXT
@@ -647,6 +650,7 @@ impl Editor {
                                                 }))
                                                 .child(format!("{:02}", i + 1)),
                                         )
+                                        .when(will_delete, |d| d.child(icon("trash").size(px(12.)).text_color(rgb(0xff9991))))
                                         .when_some(trans_label,|d,label| d.child(icon(match label {"Push"=>"move", "Smart"=>"sparkles",_=>"layers"}).size(px(12.)).text_color(rgb(if label=="Smart"{ACCENT}else{MUTED}))))
                                         .when(s.hidden, |d| {
                                             d.child(
@@ -662,7 +666,9 @@ impl Editor {
                                         .p(px(2.))
                                         .border_2()
                                         .rounded(px(9.))
-                                        .border_color(if is_current {
+                                        .border_color(if will_delete {
+                                            rgb(0xff9991).into()
+                                        } else if is_current {
                                             rgb(ACCENT).into()
                                         } else if is_sel {
                                             rgba(0x68a6ffaa).into()
@@ -837,6 +843,7 @@ impl Render for Editor {
         };
         let ox = l + x;
         let oy = t + y;
+        let delete_preview = self.slide_delete_preview(w, w.mouse_position());
         self.ui.typing.origin = [ox, oy];
         self.ui.typing.zoom = z;
         let root = col()
@@ -1514,7 +1521,7 @@ impl Render for Editor {
         }
         let body = if self.ui.slide_grid {
             entrance(
-                self.slide_grid_view(cx, width),
+                self.slide_grid_view(cx, width, delete_preview),
                 "overview".into(),
                 self.ui.prefs.reduce,
             )
@@ -1522,7 +1529,7 @@ impl Render for Editor {
             row()
                 .flex_1()
                 .min_h_0()
-                .when(side, |d| d.child(self.sidebar(w, cx)))
+                .when(side, |d| d.child(self.sidebar(w, cx, delete_preview)))
                 .child(stage)
                 .when(side, |d| d.child(self.inspect(cx)))
                 .into_any_element()
@@ -1530,6 +1537,46 @@ impl Render for Editor {
         root.child(bar)
             .when_some(banner, |d, b| d.child(b))
             .child(body)
+            .when(
+                side && !self.layers && !self.ui.slide_grid && !self.ui.slide_focus,
+                |d| {
+                    let editor = cx.entity().downgrade();
+                    d.child(at(0., 0.).child(canvas(
+                        |_, _, _| (),
+                        move |_, _, w, _| {
+                            // The dock and footer can occlude the editor's mouse-move handler.
+                            w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, cx| {
+                                if phase.capture()
+                                    && let Some(editor) = editor.upgrade()
+                                    && editor.read(cx).slide_delete_preview(w, e.position)
+                                        != delete_preview
+                                {
+                                    cx.notify(editor.entity_id());
+                                }
+                            });
+                        },
+                    )))
+                },
+            )
+            .when_some(self.ui.deleted_slides, |d, (count, _)| {
+                d.child(
+                    at(0., t + 12.).w_full().flex().justify_center().child(
+                        row()
+                            .occlude()
+                            .gap(px(8.))
+                            .pl(px(12.))
+                            .pr(px(6.))
+                            .py(px(4.))
+                            .rounded(px(9.))
+                            .border_1()
+                            .border_color(ink(0.14))
+                            .bg(rgba(FLOAT))
+                            .shadow_lg()
+                            .child(format!("Slides deleted · {count}"))
+                            .child(btn(cx, "Undo", Undo, false)),
+                    ),
+                )
+            })
             .when(self.ui.zoom_menu, |d| {
                 let mut options = vec![("Fit slide", Fit)];
                 if !self.s.sel.is_empty() {
@@ -1642,6 +1689,9 @@ impl Render for Editor {
                         ("Auto layout", Group),
                         ("Zoom to selection", FocusSelection),
                     ]);
+                    if self.s.ungroupable_frame().is_some() {
+                        list.push(("Ungroup frame", Ungroup));
+                    }
                     if self.s.selected().is_some_and(|n| n.parent.is_some()) {
                         list.push(("Select parent", Parent));
                     }

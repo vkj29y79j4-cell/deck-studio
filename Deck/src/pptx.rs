@@ -44,9 +44,14 @@ fn run(text: &str, font: &str, size: f32, flags: u8, color: u32, alpha: f32) -> 
     let size = (size * 75.).round().clamp(100., 400000.) as u32;
     let bold = flags & 1;
     let italic = (flags >> 1) & 1;
+    let strike = if flags & 8 != 0 {
+        "sngStrike"
+    } else {
+        "noStrike"
+    };
     let underline = if flags & 4 != 0 { "sng" } else { "none" };
     format!(
-        r#"<a:r><a:rPr sz="{size}" b="{bold}" i="{italic}" u="{underline}">{}<a:latin typeface="{}"/></a:rPr><a:t>{}</a:t></a:r>"#,
+        r#"<a:r><a:rPr sz="{size}" b="{bold}" i="{italic}" u="{underline}" strike="{strike}">{}<a:latin typeface="{}"/></a:rPr><a:t>{}</a:t></a:r>"#,
         fill(color, alpha),
         escape(font),
         escape(text)
@@ -84,7 +89,7 @@ fn text_body(n: &Node, alpha: f32) -> String {
                 }
                 other => (
                     other.map_or(end, |s| s.start.min(end)),
-                    (n.bold as u8) | (n.decoration & 6),
+                    n.base_flags(),
                     n.color,
                 ),
             };
@@ -434,6 +439,107 @@ pub fn export(deck: &Deck, path: &Path, editable: bool) -> Result<usize, String>
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editable_price_export_writes_strike_per_text_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut slide = crate::model::demo().slides.remove(0);
+        let mut price = Node::new(Kind::Text, [20., 20., 500., 100.], 0);
+        let old_price = "1000 ₽";
+        price.text = format!("{old_price} 700 ₽");
+        price.format_text(0..old_price.len(), 8);
+        let mut whole = price.clone();
+        whole.id = uuid::Uuid::new_v4();
+        whole.rect[1] += 120.;
+        whole.text = old_price.into();
+        whole.format_text(0..0, 8);
+        slide.nodes = vec![price, whole];
+
+        skeleton(dir.path(), 1).unwrap();
+        page(dir.path(), 1, &slide, 0, true).unwrap();
+        let xml = fs::read_to_string(dir.path().join("ppt/slides/slide1.xml")).unwrap();
+        let runs = xml.split("<a:r>").skip(1).collect::<Vec<_>>();
+        assert_eq!(runs.len(), 3);
+        for (run, strike, text) in [
+            (runs[0], "sngStrike", "1000 ₽"),
+            (runs[1], "noStrike", " 700 ₽"),
+            (runs[2], "sngStrike", "1000 ₽"),
+        ] {
+            assert!(run.contains(&format!("strike=\"{strike}\"")));
+            assert!(run.contains(&format!("<a:t>{text}</a:t>")));
+        }
+    }
+
+    #[test]
+    fn editable_arrow_images_keep_heads_and_strokes_at_double_scale() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut slide = crate::model::demo().slides.remove(0);
+        slide.inset = [0.; 4];
+        slide.nodes.clear();
+        let mut cases = Vec::new();
+        for stroke in [1., 8., 16.] {
+            for kind in [Kind::Line, Kind::Arrow] {
+                for (w, h, flip, rotation) in [
+                    (100., 1., [false, false], 0.),
+                    (100., 1., [true, false], 0.),
+                    (1., 100., [false, false], 0.),
+                    (1., 100., [false, true], 0.),
+                    (100., 70., [true, false], 23.),
+                ] {
+                    let mut line = Node::new(kind, [80., 80., w, h], 0x132344);
+                    line.stroke = stroke;
+                    line.flip = flip;
+                    line.rotation = rotation;
+                    slide.nodes.push(line);
+                    cases.push((kind, w, h, stroke, flip, rotation));
+                }
+            }
+        }
+        skeleton(dir.path(), 1).unwrap();
+        page(dir.path(), 1, &slide, 0, true).unwrap();
+        for (i, (kind, w, h, stroke, flip, rotation)) in cases.into_iter().enumerate() {
+            let png = fs::read(dir.path().join(format!("ppt/media/s1p{}.png", i + 3))).unwrap();
+            let crop = image::load_from_memory(&png).unwrap().into_rgba8();
+            let [x, y, width, height] = slide.visible_bounds(&slide.nodes[i]);
+            assert_eq!(crop.width(), (2. * ((x + width).ceil() - x.floor())) as u32);
+            assert_eq!(
+                crop.height(),
+                (2. * ((y + height).ceil() - y.floor())) as u32
+            );
+            let reference = raster(&slide, 0, Part::Object(i), [0., 0., 240., 240.]).unwrap();
+            let reference = image::load_from_memory(&reference).unwrap().into_rgba8();
+            for (px, py, _) in reference
+                .enumerate_pixels()
+                .filter(|(_, _, rgba)| rgba[3] >= 128)
+            {
+                let cx = px as i32 - (2. * x.floor()) as i32;
+                let cy = py as i32 - (2. * y.floor()) as i32;
+                assert!(cx >= 0 && cy >= 0);
+                assert!((cx as u32) < crop.width() && (cy as u32) < crop.height());
+                assert!(crop.get_pixel(cx as u32, cy as u32)[3] >= 128);
+            }
+
+            let length = w.hypot(h);
+            let head = (stroke * 3. + 8.).min(length * 0.45);
+            let (along, across) = if kind == Kind::Arrow {
+                (length - head * 0.94, head * 0.42)
+            } else {
+                (length * 0.5, 0.)
+            };
+            let u = (w * along - h * across) / length;
+            let v = (h * along + w * across) / length;
+            let dx = if flip[0] { w - u } else { u } - w * 0.5;
+            let dy = if flip[1] { h - v } else { v } - h * 0.5;
+            let (sin, cos) = rotation.to_radians().sin_cos();
+            let px = 2. * (80. + w * 0.5 + dx * cos - dy * sin);
+            let py = 2. * (80. + h * 0.5 + dx * sin + dy * cos);
+            assert!(
+                reference.get_pixel(px as u32, py as u32)[3] >= 128,
+                "missing {kind:?} ink for stroke {stroke}, flip {flip:?}, rotation {rotation}"
+            );
+        }
+    }
+
     #[test]
     fn all_hidden_preserves_destination() {
         let dir = tempfile::tempdir().unwrap();

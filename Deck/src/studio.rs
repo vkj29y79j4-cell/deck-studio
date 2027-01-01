@@ -180,15 +180,19 @@ pub fn paste_into_slide(
     clip: &mut LayerClipboard,
     at_world: Option<[f32; 2]>,
     same_slide: bool,
+    parent: Option<Id>,
 ) -> Vec<Id> {
     let mut cloned = clip.nodes.clone();
     let root_set: HashSet<Id> = clip.root_ids.iter().copied().collect();
     let old_to_new: std::collections::HashMap<Id, Id> =
         cloned.iter().map(|n| (n.id, Id::new_v4())).collect();
-    let content = slide.content();
+    let frame = parent.map(|id| slide.get(id));
+    let content = frame.map_or_else(|| slide.content(), |n| slide.world(n));
     let [bx, by, bw, bh] = clip.bounds;
     let (dx, dy) = if let Some([wx, wy]) = at_world {
         (wx - (bx + bw * 0.5), wy - (by + bh * 0.5))
+    } else if frame.is_some() {
+        (content[0] - bx, content[1] - by)
     } else if same_slide {
         clip.paste_step += 1;
         let offset = 24. * clip.paste_step as f32;
@@ -202,11 +206,11 @@ pub fn paste_into_slide(
         n.id = old_to_new[&old_id];
         n.origin = None;
         if root_set.contains(&old_id) {
-            n.parent = None;
+            n.parent = parent;
             n.rect[0] += dx - content[0];
             n.rect[1] += dy - content[1];
-            for mode in &mut n.modes {
-                if *mode == Mode::Fill {
+            for (axis, mode) in n.modes.iter_mut().enumerate() {
+                if *mode == Mode::Fill && frame.is_none_or(|p| p.modes[axis] == Mode::Hug) {
                     *mode = Mode::Fixed;
                 }
             }
@@ -215,7 +219,18 @@ pub fn paste_into_slide(
             n.parent = n.parent.map(|p| old_to_new[&p]);
         }
     }
-    slide.nodes.extend(cloned);
+    let at = if let Some(id) = parent {
+        let branch = slide.descendants(&[id]);
+        slide
+            .nodes
+            .iter()
+            .rposition(|n| branch.contains(&n.id))
+            .unwrap()
+            + 1
+    } else {
+        slide.nodes.len()
+    };
+    slide.nodes.splice(at..at, cloned);
     new_roots
 }
 pub struct SuspendedDoc {
@@ -316,6 +331,7 @@ pub struct Studio {
     pub library: Option<library::Browser>,
     pub chosen_icon: usize,
     pub slide_focus: bool,
+    pub deleted_slides: Option<(usize, Instant)>,
     pub entry: Option<inspector_input::Entry>,
     pub fields: std::cell::RefCell<Vec<(usize, f32)>>,
     pub field_bounds:
@@ -399,6 +415,7 @@ impl Default for Studio {
             library: None,
             chosen_icon: 0,
             slide_focus: false,
+            deleted_slides: None,
             entry: None,
             fields: Default::default(),
             field_bounds: Default::default(),
@@ -629,6 +646,7 @@ impl Editor {
         self.status.clear();
         self.layers = false;
         self.hide = false;
+        self.ui.deleted_slides = None;
         self.undo.clear();
         self.redo.clear();
         self.drag = None;
@@ -848,7 +866,8 @@ impl Editor {
         let Some(clip) = self.ui.clipboard.as_mut() else {
             return false;
         };
-        let new_roots = paste_into_slide(self.s.slide_mut(), clip, at_world, same_slide);
+        let parent = old.editable_frame();
+        let new_roots = paste_into_slide(self.s.slide_mut(), clip, at_world, same_slide, parent);
         if new_roots.is_empty() {
             return false;
         }
@@ -1565,7 +1584,7 @@ mod safety_tests {
         assert_eq!(clip.root_ids, vec![fid]);
 
         // Paste onto another slide
-        let roots = paste_into_slide(&mut d.slides[2], &mut clip, None, false);
+        let roots = paste_into_slide(&mut d.slides[2], &mut clip, None, false, None);
         assert_eq!(roots.len(), 1);
         let new_fid = roots[0];
         assert!(!old_ids.contains(&new_fid));
@@ -1581,7 +1600,7 @@ mod safety_tests {
         d.validate().unwrap();
 
         // Paste centered at explicit world coordinate ("Paste here")
-        let roots2 = paste_into_slide(&mut d.slides[2], &mut clip, Some([640., 360.]), false);
+        let roots2 = paste_into_slide(&mut d.slides[2], &mut clip, Some([640., 360.]), false, None);
         let pasted = d.slides[2].get(roots2[0]);
         let [x, y, w, h] = d.slides[2].visible_bounds(pasted);
         assert!((x + w * 0.5 - 640.).abs() < 1e-2);
@@ -1591,7 +1610,50 @@ mod safety_tests {
 
 #[cfg(test)]
 mod paste_tests {
-    use super::{Id, Kind, Node, demo, extract_clipboard, paste_into_slide};
+    use super::{Flow, Id, Kind, Mode, Node, demo, extract_clipboard, paste_into_slide};
+
+    #[test]
+    fn paste_into_selected_frame_preserves_compatible_fill_axes() {
+        let mut d = demo();
+        let mut child = Node::new(Kind::Frame, [10., 20., 80., 60.], 0);
+        child.modes = [Mode::Fill; 2];
+        let mut leaf = Node::new(Kind::Rectangle, [10., 20., 15., 25.], 0);
+        leaf.parent = Some(child.id);
+        let root = child.id;
+        let old_leaf = leaf.id;
+        d.slides[0].nodes = vec![child, leaf];
+        let mut clip = extract_clipboard(&d.slides[0], &[root], Id::new_v4(), 0).unwrap();
+
+        for flow in [Flow::Free, Flow::Row, Flow::Column, Flow::Grid] {
+            let dst = &mut d.slides[1];
+            dst.inset = [12.; 4];
+            let mut parent = Node::new(Kind::Frame, [70., 95., 300., 200.], 0);
+            parent.flow = flow;
+            let expected = if flow == Flow::Free {
+                [Mode::Fill; 2]
+            } else {
+                parent.modes[1] = Mode::Hug;
+                [Mode::Fill, Mode::Fixed]
+            };
+            let target = parent.id;
+            let sibling = Node::new(Kind::Rectangle, [120., 60., 10., 10.], 0);
+            let sibling_id = sibling.id;
+            dst.nodes = vec![parent, sibling];
+            let pasted = paste_into_slide(dst, &mut clip, None, false, Some(target))[0];
+            assert_ne!(pasted, root);
+            assert_eq!(dst.get(pasted).modes, expected);
+            assert_eq!(dst.get(pasted).parent, Some(target));
+            assert_eq!(dst.nodes[2].parent, Some(pasted));
+            assert_ne!(dst.nodes[2].id, old_leaf);
+            assert_eq!(dst.nodes[3].id, sibling_id);
+            dst.layout(|_| [10., 10.]);
+            if flow == Flow::Free {
+                assert_eq!(dst.world(dst.get(pasted)), [82., 107., 300., 200.]);
+            }
+        }
+        d.validate().unwrap();
+    }
+
     #[test]
     fn paste_retains_spacing_across_parents_and_slide_insets() {
         let mut d = demo();
@@ -1606,7 +1668,7 @@ mod paste_tests {
         let mut clip = extract_clipboard(&d.slides[0], &ids, Id::new_v4(), 0).unwrap();
         for at in [None, Some([640., 360.])] {
             let dst = &mut d.slides[1];
-            let roots = paste_into_slide(dst, &mut clip, at, false);
+            let roots = paste_into_slide(dst, &mut clip, at, false, None);
             let a = dst.world(dst.get(roots[0]));
             let b = dst.world(dst.get(roots[1]));
             assert_eq!([b[0] - a[0], b[1] - a[1]], [200., 60.]);

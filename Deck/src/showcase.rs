@@ -250,7 +250,7 @@ pub fn build() -> Deck {
     slides.extend([data, graph]);
     let mut code = page(
         "A loop in Rust",
-        "Agentic Core    /    Connect via Settings → Agentic Core, then ask for a slide review",
+        "Precision    /    Review slides in read-only mode via Settings → Agentic Core",
         LILAC,
     );
     let mut n = Node::new(Code, [32., 166., 694., 352.], INK);

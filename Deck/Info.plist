@@ -3,8 +3,8 @@
 <key>CFBundleName</key><string>Deck Studio</string>
 <key>CFBundleIdentifier</key><string>local.deck.studio</string>
 <key>CFBundleExecutable</key><string>DeckStudio</string>
-<key>CFBundleVersion</key><string>25</string>
-<key>CFBundleShortVersionString</key><string>1.3.0</string>
+<key>CFBundleVersion</key><string>26</string>
+<key>CFBundleShortVersionString</key><string>1.3.1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key>

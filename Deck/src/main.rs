@@ -36,7 +36,8 @@ type Cx<'a> = Context<'a, Editor>;
 #[derive(Clone, Copy, Debug)]
 enum Cmd {
     AgentSettings,
-    AgentShare,
+    AgentShare(bool),
+    AgentStop,
     AgentCopy(bool),
     Framing(framing::Action),
     More,
@@ -122,6 +123,7 @@ enum Cmd {
     Delete,
     Copy,
     Group,
+    Ungroup,
     Layout(Flow),
     Anchor(u8),
     FocusSelection,
@@ -176,6 +178,17 @@ impl State {
     }
     fn selected(&self) -> Option<&Node> {
         self.sel.last().map(|id| self.slide().get(*id))
+    }
+    fn editable_frame(&self) -> Option<Id> {
+        let [id] = self.sel.as_slice() else {
+            return None;
+        };
+        (self.slide().get(*id).kind == Kind::Frame && !self.slide().blocked(*id, true))
+            .then_some(*id)
+    }
+    fn ungroupable_frame(&self) -> Option<Id> {
+        self.editable_frame()
+            .filter(|&id| self.slide().nodes.iter().any(|n| n.parent == Some(id)))
     }
     fn node(&mut self) -> Option<&mut Node> {
         let id = *self.sel.last()?;
@@ -234,10 +247,39 @@ impl Editor {
             TITLE
         }
     }
+    fn targets_slides(&self, w: &Window, p: Point<Pixels>) -> bool {
+        self.ui.slide_grid
+            || (!self.layers
+                && !self.hide
+                && (self.ui.slide_focus
+                    || (px(0.) <= p.x
+                        && p.x < px(LEFT)
+                        && px(self.canvas_top()) <= p.y
+                        && p.y < w.viewport_size().height)))
+    }
+    fn slide_delete_preview(&self, w: &Window, p: Point<Pixels>) -> bool {
+        self.targets_slides(w, p)
+            && !self.editing
+            && self.drag.is_none()
+            && !self.ui.drop_preview
+            && self.ui.entry.is_none()
+            && self.ui.crop.is_none()
+            && self.ui.tree.rename.is_none()
+            && !self.ui.typing.menu
+            && self.ui.photos.is_none()
+            && self.ui.library.is_none()
+            && self.ui.draft.is_none()
+            && self.ui.finder.is_none()
+            && self.ui.palette.is_none()
+            && self.ui.conflict.is_none()
+            && self.ui.quit_guard.is_none()
+            && self.active_slides().len() < self.s.doc.slides.len()
+    }
     fn record(&mut self, before: State) {
         if self.undo.len() >= 100 {
             self.undo.remove(0);
         }
+        self.ui.deleted_slides = None;
         self.undo.push(before);
         self.redo.clear();
         if self.ui.validation_error.is_some() && self.s.doc.validate_detailed().is_ok() {
@@ -732,10 +774,15 @@ impl Editor {
                 self.ui.searching = false;
                 return;
             }
-            AgentShare => {
+            AgentStop => {
+                self.ui.agent = None;
                 self.ui.agent_message.clear();
-                if self.ui.agent.take().is_none() && !self.ui.home {
-                    match mcp::start(w, cx) {
+                return;
+            }
+            AgentShare(read_only) => {
+                self.ui.agent_message.clear();
+                if self.ui.agent.is_none() && !self.ui.home {
+                    match mcp::start(w, cx, read_only) {
                         Ok(s) => self.ui.agent = Some(s),
                         Err(e) => self.ui.agent_message = e.to_string(),
                     }
@@ -1137,6 +1184,7 @@ impl Editor {
                     let resume = self.editing
                         && s.sel.last() == old.sel.last()
                         && s.selected().is_some_and(|n| n.kind == Kind::Text);
+                    self.ui.deleted_slides = None;
                     to.push(old);
                     self.s = s;
                     self.editing = resume;
@@ -1406,12 +1454,22 @@ impl Editor {
                 self.s.slide_mut().nodes.extend(ns)
             }
             Group => {
-                if ids.len() == 1 && old.selected().unwrap().kind == Kind::Frame {
-                    self.s.node().unwrap().flow = Flow::Row
+                if let Some(frame) = old
+                    .selected()
+                    .filter(|n| ids.len() == 1 && n.kind == Kind::Frame)
+                {
+                    if frame.flow == Flow::Free && old.editable_frame().is_some() {
+                        self.s.node().unwrap().flow = Flow::Row;
+                    }
                 } else if let Some(id) = self.s.slide_mut().group(&ids) {
                     self.s.sel = vec![id]
                 } else {
                     self.status = "Select sibling layers".into()
+                }
+            }
+            Ungroup => {
+                if let Some(id) = old.ungroupable_frame() {
+                    self.s.sel = self.s.slide_mut().ungroup_frame(id);
                 }
             }
             Layout(flow) => {
@@ -1607,7 +1665,21 @@ impl Editor {
             }
         }
         if self.s.doc != old.doc {
-            self.record(old)
+            self.record(old);
+            if matches!(cmd, DelSlide) {
+                let shown_at = std::time::Instant::now();
+                self.ui.deleted_slides = Some((count - self.s.doc.slides.len(), shown_at));
+                cx.spawn(async move |editor, cx| {
+                    Timer::after(std::time::Duration::from_secs(5)).await;
+                    let _ = editor.update(cx, |a, cx| {
+                        if a.ui.deleted_slides.is_some_and(|(_, at)| at == shown_at) {
+                            a.ui.deleted_slides = None;
+                            cx.notify();
+                        }
+                    });
+                })
+                .detach();
+            }
         }
     }
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
@@ -1889,6 +1961,7 @@ impl Editor {
                 }
                 "c" if m.alt && !self.editing => CopyStyle,
                 "v" if m.alt && !self.editing => PasteStyle,
+                "g" if m.alt && !self.editing && !self.ui.slide_grid => Ungroup,
                 "g" if m.shift && !self.editing => Columns,
                 "c" if !self.editing && !self.s.sel.is_empty() => CopyLayers,
                 "x" if !self.editing && !self.s.sel.is_empty() => CutLayers,
@@ -1935,8 +2008,12 @@ impl Editor {
                 "up" | "down" if self.ui.slide_focus && self.s.sel.is_empty() => {
                     Next(if key == "up" { -1 } else { 1 })
                 }
-                "backspace" | "delete" if self.ui.slide_grid && !e.is_held => DelSlide,
-                "backspace" | "delete" if self.ui.slide_grid => return,
+                "backspace" | "delete" if self.targets_slides(w, w.mouse_position()) => {
+                    if e.is_held || self.s.doc.slides.len() < 2 {
+                        return;
+                    }
+                    DelSlide
+                }
                 "g" if !m.shift => ToggleSlideGrid,
                 _ if self.ui.slide_grid => return,
                 "a" if m.shift => Group,
@@ -1966,22 +2043,6 @@ impl Editor {
                 "h" => Hand,
                 "enter" if m.shift => Parent,
                 "tab" => Hide,
-                "backspace" | "delete"
-                    if !self.layers
-                        && !self.hide
-                        && (self.ui.slide_focus || {
-                            let p = w.mouse_position();
-                            p.x < px(LEFT)
-                                && p.x >= px(0.)
-                                && p.y >= px(self.canvas_top())
-                                && p.y < w.viewport_size().height
-                        }) =>
-                {
-                    if e.is_held || self.s.doc.slides.len() < 2 {
-                        return;
-                    }
-                    DelSlide
-                }
                 "backspace" | "delete" => Delete,
                 "left" => Step(0, -d),
                 "right" => Step(0, d),
@@ -2138,6 +2199,42 @@ fn run_smoke_test(editor: Entity<Editor>, w: &mut Window, cx: &mut App) {
             a.run(Cmd::EditSlide(0), w, cx);
         });
         step("4a nested layers, field editing, selection changes and auto layout");
+        tick!(|a, w, cx| {
+            a.run(Cmd::EditSlide(1), w, cx);
+            let frame = a.s.slide().nodes[2].id;
+            a.run(Cmd::Pick(frame), w, cx);
+            for flow in [Flow::Column, Flow::Grid] {
+                a.run(Cmd::Layout(flow), w, cx);
+                let before = a.s.doc.clone();
+                let history = a.undo.len();
+                a.run(Cmd::Group, w, cx);
+                assert!(a.s.doc == before);
+                assert_eq!(a.undo.len(), history);
+                a.run(Cmd::Undo, w, cx);
+            }
+            let before = a.s.doc.clone();
+            a.run(Cmd::Ungroup, w, cx);
+            assert!(!a.s.slide().nodes.iter().any(|n| n.id == frame));
+            a.run(Cmd::Undo, w, cx);
+            assert!(a.s.doc == before);
+            a.run(Cmd::EditSlide(0), w, cx);
+        });
+        tick!(|a, w, cx| {
+            let id = a.s.slide().nodes[0].id;
+            a.run(Cmd::Pick(id), w, cx);
+            a.ui.slide_sel = vec![0, 1];
+            let y = px(a.canvas_top() + 1.);
+            assert!(a.slide_delete_preview(w, point(px(1.), y)));
+            assert!(!a.slide_delete_preview(w, point(px(LEFT + 1.), y)));
+            a.run(Cmd::DelSlide, w, cx);
+            assert_eq!(a.ui.deleted_slides.map(|(count, _)| count), Some(2));
+            assert_eq!(a.s.doc.slides.len(), 11);
+        });
+        tick!(|a, w, cx| {
+            a.run(Cmd::Undo, w, cx);
+            assert!(a.ui.deleted_slides.is_none());
+            assert_eq!(a.s.doc.slides.len(), 13);
+        });
         tick!(|a, w, cx| {
             let id =
                 a.s.slide()
